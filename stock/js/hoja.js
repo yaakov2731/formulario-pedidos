@@ -370,7 +370,7 @@ async function renderDia(root, ctx, ruta = 'hoja') {
       if (fl && !semana.some(o => o.proveedor_id === fl.id)) items.push(['pedir', 'Hoy se pide a ' + fl.nombre + ' para el sábado', '#/pedir']);
     }
     const llega = ordenes.some(o => o.estado === 'enviada' && (!o.proveedor_id || entregaHoy((provs.get(o.proveedor_id) || {}).dias_entrega, dow)));
-    if (llega && !lsGet('factura-subida:' + lid + ':' + fecha)) items.push(['recibir', '¿Llegó mercadería? Subí la factura', '#/subir-factura']);
+    if (llega) items.push(['recibir', '¿Llegó mercadería? Marcá lo que vino', '#/llego']);
     avisos.replaceChildren(...items.map(([ic, t, href]) => h('a', { class: 'cd-aviso', href }, icon(ic, 16), h('span', { text: t }), icon('flecha', 14))));
   }
 

@@ -10,7 +10,7 @@ import { icon, toast, esqueleto, activarTituloGrande, CLAVE_DESDE_HOY } from './
 // Administración: Pagos · Más.
 const NAV = {
   encargado: [
-    { id: 'hoy', label: 'Hoy', icono: 'hoy', incluye: ['hoja', 'apertura', 'cierre', 'pedir', 'pedir-prov', 'revisar', 'retiros', 'lugares', 'contar', 'stock', 'elaborados', 'subir-factura'] },
+    { id: 'hoy', label: 'Hoy', icono: 'hoy', incluye: ['hoja', 'apertura', 'cierre', 'pedir', 'pedir-prov', 'revisar', 'retiros', 'lugares', 'contar', 'stock', 'elaborados', 'subir-factura', 'llego'] },
     { id: 'mis-pedidos', label: 'Pedidos', icono: 'lista' },
     { id: 'mas', label: 'Más', icono: 'menu', incluye: ['notas'] }
   ],
@@ -76,7 +76,7 @@ const MAS = {
 const ALIAS = { 'gerencia/hoy': 'inicio' };
 const RUTAS_PAGOS = { 'gasto': () => import('./g-gasto.js'), 'pagos': () => import('./g-cuentas.js'), 'facturas': () => import('./g-facturas.js'), 'cargar-pago': () => import('./g-cargar-pago.js'), 'historial': () => import('./g-historial.js') };
 const VISTAS = {
-  encargado: { 'hoy': () => import('./hoy.js'), 'pedir': () => import('./pedir.js'), 'pedir-prov': () => import('./pedir.js'), 'apertura': () => import('./hoja.js'), 'cierre': () => import('./hoja.js'), 'revisar': () => import('./pedir.js'), 'mis-pedidos': () => import('./pedir.js'), 'hoja': () => import('./hoja.js'), 'retiros': () => import('./retiros.js'), 'stock': () => import('./stock-local.js'), 'contar': () => import('./contar.js'), 'lugares': () => import('./g-lugares.js'), 'elaborados': () => import('./elaborados.js'), 'subir-factura': () => import('./subir-factura.js'), 'notas': () => import('./notas.js') },
+  encargado: { 'hoy': () => import('./hoy.js'), 'pedir': () => import('./pedir.js'), 'pedir-prov': () => import('./pedir.js'), 'apertura': () => import('./hoja.js'), 'cierre': () => import('./hoja.js'), 'revisar': () => import('./pedir.js'), 'mis-pedidos': () => import('./pedir.js'), 'hoja': () => import('./hoja.js'), 'retiros': () => import('./retiros.js'), 'stock': () => import('./stock-local.js'), 'contar': () => import('./contar.js'), 'lugares': () => import('./g-lugares.js'), 'elaborados': () => import('./elaborados.js'), 'subir-factura': () => import('./subir-factura.js'), 'llego': () => import('./llego.js'), 'notas': () => import('./notas.js') },
   contadora: { ...RUTAS_PAGOS },
   gerencia: {
     ...RUTAS_PAGOS,

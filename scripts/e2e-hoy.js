@@ -165,7 +165,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
       const tareas = await p.locator('[data-tarea]').evaluateAll(xs => xs.map(x => x.getAttribute('data-tarea')));
       ok(tareas.join(',') === 'pedir,llego,cerrar', 'encargado: checklist en orden del turno (pedido → recibir mercadería → cerrar) · ' + tareas.join(','));
       const txt = await texto(p, '[data-tarea]');
-      ok(/^Pedir para la semana Por proveedor · cierra el miércoles/.test(txt[0]) && /^Recibir mercadería Barcena llega hoy/.test(txt[1]) && /^Cerrar el día/.test(txt[2]), 'encargado: textos de las tareas · ' + txt.join(' / '));
+      ok(/^Pedir para la semana Por proveedor · cierra el miércoles/.test(txt[0]) && /^Llegó mercadería Barcena llega hoy · marcá lo que vino/.test(txt[1]) && /^Cerrar el día/.test(txt[2]), 'encargado: textos de las tareas · ' + txt.join(' / '));
       ok(await p.locator('[data-principal]').getAttribute('data-principal') === 'cerrar' && /is-main/.test(await p.locator('[data-principal]').getAttribute('class')) && await p.locator('[data-principal]').getAttribute('href') === '#/cierre', 'encargado: botón grande con la primera tarea del momento actual (Cerrar el día → #/cierre)');
       ok(await p.locator('[data-tarea="cerrar"]').getAttribute('href') === '#/cierre' && await p.locator('[data-tarea="pedir"]').getAttribute('href') === '#/pedir-prov', 'encargado: Cerrar → #/cierre, Pedir → #/pedir-prov');
       ok(/^Abrir el local 10:05 · 1 de \d+/i.test((await texto(p, '[data-hecho]')).join(' ')) && await p.locator('.ct-i.is-hecho .ct-tilde svg').count() === 1, 'encargado: lo hecho queda tildado en su caja, con la hora y n de n · ' + (await texto(p, '[data-hecho]')).join(' '));

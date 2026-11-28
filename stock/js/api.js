@@ -246,10 +246,10 @@ export async function subasDesde(desde) {
 }
 export const buscarServidor = async (q, localId) => ok(await sb.rpc('buscar_productos', { q, p_local: localId || null }));
 
+// Pedidos del local (encargado): con id, lo recibido, destildados y "no vino" de cada producto para marcar lo que llegó
+// (#/llego). Mismo respaldo de columnas que selOrdenes (más abajo).
 export async function misOrdenes(localId) {
-  return ok(await sb.from('ordenes_compra')
-    .select('id,estado,creado_en,cargado_por_nombre,nota,proveedor_id,orden_items(producto_id,cantidad_pedida)')
-    .eq('local_id', localId).order('creado_en', { ascending: false }).limit(60));
+  return selOrdenes(cols => sb.from('ordenes_compra').select(cols).eq('local_id', localId).order('creado_en', { ascending: false }).limit(60));
 }
 // orden_items.excluido (migración 0009): producto destildado por gerencia. agregado / no_vino (migración 0020): lo que llegó
 // sin estar pedido y lo que no vino al recibir. Si esas columnas todavía no existen, se lee sin ellas.
@@ -354,6 +354,25 @@ export async function registrarRecepcion(orden, lineas, cerrar = false) {
   if (sin0020 && (cerrar || lineas.some(l => !l.item.id || l.noVino))) {
     throw new Error('Para agregar o sacar productos al recibir falta pegar el SQL de 0020 en Supabase.');
   }
+  return ok(r);
+}
+
+// El encargado marca lo que llegó de un pedido de su local (0034_recibir_encargado.sql). Sin precios: solo cantidades de
+// lo que estaba en el pedido. lineas: [{ item, qty, noVino }]. cerrar = lo que falta no va a venir. Devuelve el estado.
+const SIN_0034 = 'Para marcar lo que llegó falta pegar el SQL 0034_recibir_encargado.sql en Supabase.';
+export async function recibirPedidoLocal(orden, lineas, cerrar = false) {
+  const r = await sb.rpc('recibir_pedido_local', {
+    p_orden: orden.id || orden,
+    p_items: lineas.map(l => ({ orden_item_id: l.item.id, cantidad_recibida: l.qty, ...(l.noVino ? { no_vino: true } : {}) })),
+    p_cerrar: !!cerrar
+  });
+  if (sinFuncion(r.error)) throw new Error(SIN_0034);
+  return ok(r);
+}
+// Gerencia: pedidos enviados que nadie marcó → recibidos tal cual (lo pedido entra al stock). Devuelve cuántos cerró.
+export async function cerrarPedidosViejos(ids) {
+  const r = await sb.rpc('cerrar_pedidos_viejos', { p_ids: ids });
+  if (sinFuncion(r.error)) throw new Error('Para cerrar pedidos viejos falta pegar el SQL 0034_recibir_encargado.sql en Supabase.');
   return ok(r);
 }
 
