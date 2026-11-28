@@ -2390,3 +2390,29 @@ a.ct-a:hover, button.ct-a:hover { background: var(--fill); }
 .gd-fifo-t { font: 700 12px/1.4 var(--font); letter-spacing: 0.03em; text-transform: uppercase; padding: 2px 8px; border-radius: 5px; background: var(--fill); color: var(--text-2); }
 .gd-fifo-t.is-primero { background: var(--bad-soft); color: var(--bad-ink); border: 1px solid var(--bad-line); }
 .gd-fifo-t.is-despues { background: var(--ok-soft); color: var(--ok-ink); border: 1px solid var(--ok-line); }
+
+/* ---------- Encargado · Llegó mercadería (#/llego) ---------- */
+.llego-lista { display: grid; gap: 4px; }
+.llego-fila.is-parcial .lg-s { color: var(--accent-text); }
+.llego-fac { margin-top: 8px; }
+.llego-atras { display: inline-flex; align-items: center; gap: 2px; min-height: var(--tap); margin: -6px 0 2px -6px; padding: 0 6px; color: var(--accent-text); font-size: 16px; text-decoration: none; }
+.llego-det { display: grid; gap: 12px; padding-bottom: calc(var(--tabbar-h) + 96px); }
+.llego-it { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--sep); border-radius: 14px; background: var(--surface); }
+.llego-it-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.llego-n { font: 600 17px/1.25 var(--font); overflow-wrap: anywhere; }
+.llego-q { flex: 0 0 auto; color: var(--text-2); font-size: 15px; }
+.llego-seg { margin: 0; }
+.llego-seg .seg-b { font-size: 15px; padding: 0 6px; white-space: nowrap; }
+.llego-seg .seg-b[data-op="no"].is-on { color: var(--bad-ink, var(--text)); }
+.llego-cant { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-2); font-size: 15px; }
+.llego-cant[hidden] { display: none; }
+.llego-u { min-width: 2.5em; }
+.llego-cant > span:first-child { white-space: nowrap; }
+.llego-cerrar { margin-top: 4px; }
+.llego-err:empty { display: none; }
+.ped-llego { display: flex; margin: -4px 14px 14px; min-height: 44px; font-weight: 700; }
+.rec-viejos { align-items: flex-start; margin-bottom: 14px; }
+.rec-viejos-tx { display: grid; gap: 6px; justify-items: start; }
+.rec-viejos-conf { display: grid; gap: 14px; }
+/* Llegó: en el detalle de un pedido alcanza con «‹ Pedidos en camino» (no repetir «‹ Hoy» arriba). */
+.volver-hoy:has(~ * .llego-atras), .volver-hoy:has(~ .llego-atras) { display: none; }

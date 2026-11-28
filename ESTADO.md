@@ -1,6 +1,14 @@
 # Estado de continuidad · Pedidos Semanales
 
-Actualizado: 25 de noviembre de 2026 (rediseño v2). Coordinador: Claude Code. Rama: `claude/upbeat-faraday-v6k36x`.
+Actualizado: 28 de noviembre de 2026 (Llegó mercadería). Coordinador: Claude Code. Rama: `claude/upbeat-faraday-v6k36x`.
+
+## Llegó mercadería: el encargado marca lo que vino (28/11/2026, rama `claude/project-thread-l1sxbd`, sin push ni PR)
+- Problema: 68 pedidos en 'enviada' desde el 15/11 y ninguno recibido: `recibir_orden` es solo de gerencia y la tarea del encargado llevaba a subir la factura. Sin recepción el stock no sube.
+- SQL `supabase/migrations/0034_recibir_encargado.sql` (idempotente, **NO aplicado en Supabase**, lo pega el dueño): `recibir_pedido_local(orden, items, cerrar)` para gerencia o el encargado del local del pedido; ignora precios, solo ítems del pedido, 0 ≤ cantidad ≤ 10× lo pedido, destildados no cuentan. `cerrar_pedidos_viejos(ids)` solo gerencia: 'enviada' → 'recibida' tal cual con movimientos de recepción.
+- App: `#/llego` y `#/llego/<id>` (`stock/js/llego.js`): lista por proveedor (los de hoy primero), Llegó / Llegó menos (stepper) / No vino, "Llegó todo" o "Guardar lo que llegó", parcial → "Lo que falta no va a venir"; enlace opcional a subir la factura. Hoy: "Llegó mercadería" y "Pedidos sin marcar" → #/llego (la factura ya no es la tarea; Shopping igual que antes + acceso "Marcar lo que llegó"). Pedidos: estados del encargado ("En camino" primero, botón "Llegó"). Gerencia · Recibir: aviso de enviados hace más de 5 días (por `creado_en`) → "Marcar como llegados tal cual" con confirmación por local. Sin 0034 la app avisa "falta pegar el SQL 0034".
+- Pruebas: verify-recibir-encargado (nuevo, pglite, 24 OK, no va a CI como verify-avisos), verify-stock 294 OK, verify-v2 OK, e2e-llego (nuevo) 50 OK, e2e-hoy 44 OK, e2e-guiado 118 OK, e2e-inicio, e2e-cierre OK. Igual que en main: e2e-recibir 36 OK y corta en `.gh-sem`, e2e-shopping 4 fallas, e2e-stock 72 OK y corta en `.ped-tabla`, e2e-sugerido 1 falla, e2e-hoja 2 fallas (rótulo "Mis pedidos").
+- Capturas: `/mnt/project-files/llego/antes/` y `/mnt/project-files/llego/despues/` (390 px, escala 2).
+- Próximo paso: pegar 0034 en Supabase, cerrar los pedidos viejos desde Recibir y probarlo en el teléfono de un encargado.
 
 ## Rediseño v2: el turno (encargado) y módulos de color (gerencia) (25/11/2026, rama `claude/project-thread-t8l4r7`, sin push ni PR)
 - Referencia: opciones A y C de `/mnt/project-files/rediseno-v2/opciones.html`. Capturas en `/mnt/project-files/rediseno-v2/app/` (01–15, 390/1300 px, escala 2, con las fuentes reales).

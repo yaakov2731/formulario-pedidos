@@ -182,6 +182,25 @@ export function entregaHoy(diasEntrega, dow) {
   return !DIAS_SEMANA.some(dice) || dice(DIAS_SEMANA[dow]);
 }
 
+// ¿Un pedido mandado el día creadoEn ya tendría que haber llegado antes de hoy? Sí si entre el día siguiente al pedido y
+// ayer hubo algún día de entrega del proveedor (mirando hasta 21 días). Sin días nombrados: cualquier día cuenta.
+export function debioLlegar(creadoEn, diasEntrega, hoy = hoyISO()) {
+  const desde = aISO(new Date(creadoEn));
+  for (let i = 1; i <= 21; i++) {
+    const d = sumarDias(desde, i);
+    if (d >= hoy) return false;
+    const [y, m, dd] = d.split('-').map(Number);
+    if (entregaHoy(diasEntrega, new Date(y, m - 1, dd).getDay())) return true;
+  }
+  return true;
+}
+
+// Estados del pedido en palabras del encargado (pestaña Pedidos).
+export const ESTADOS_LOCAL = {
+  borrador: 'Esperando aprobación', aprobada: 'Esperando aprobación', enviada: 'En camino',
+  parcial: 'Llegó incompleto', recibida: 'Recibido', cancelada: 'Cancelado'
+};
+
 export const ESTADOS = {
   borrador: 'En revisión', aprobada: 'Aprobado', enviada: 'Enviado al proveedor',
   recibida: 'Recibido', parcial: 'Recibido parcial', cancelada: 'Cancelado'

@@ -1,14 +1,15 @@
 // Encargado · Hoy (inicio): el turno del local, Apertura → Servicio → Cierre, como la guía SOP. Arriba la línea del turno
 // (hecho / ahora / pendiente), después una caja por momento con encabezado dorado, contador n / n y checklist con tilde,
 // y abajo un botón grande con la primera tarea pendiente del momento actual. Armado con lo que ya hay cargado:
-//   Apertura: abrir (contar lo que hay). Servicio: pedir (lunes a miércoles; el viernes solo Florida), recibir mercadería
-//   y subir la factura (solo si hay un pedido en camino que llega hoy); si nada toca, "Nada pendiente" y cuenta como hecha.
+//   Apertura: abrir (contar lo que hay). Servicio: pedir (lunes a miércoles; el viernes solo Florida), marcar lo que llegó
+//   (#/llego, si hay un pedido en camino que llega hoy o pedidos de días anteriores sin marcar); si nada toca, "Nada pendiente" y cuenta como hecha.
 //   Elaborados y Notas van como accesos dentro de Servicio (no se tildan). Cierre: cerrar el día (después de las 18 h).
 // Cada tarea lleva a su pantalla, con "‹ Hoy" para volver.
 // Locales que elaboran: Abrir → #/apertura y Cerrar → #/cierre (contar guiado, hoja.js); Pedir → #/pedir-prov.
 // Shopping (no elabora): Abrir / Cerrar depósito por sector (#/hoja, la hoja por sector de siempre) y Retiros.
 // Sin montos ni cantidades internas.
-import { mount, h, lsGet, lsSet, jornadaISO, hoyISO, sumarDias, fechaLarga, esFlorida, esCarta, elabora, entregaHoy } from './util.js';
+import { mount, h, lsGet, lsSet, jornadaISO, hoyISO, sumarDias, fechaLarga, esFlorida, esCarta, elabora, entregaHoy, debioLlegar } from './util.js';
+import { claveLlego, ESPERA } from './llego.js';
 import { swr, cargarCatalogo, cargarLocales, cargarProveedoresBasico, misOrdenes, hojaDelDia, sinHojaSQL, mensajeError } from './api.js';
 import { esqueleto, banner, botonGrande, desdeHoy, lineaTurno, cajaTurno } from './ui.js';
 import { sectoresDe, TODO_EL_LOCAL, PROVEEDOR } from './hoja.js';
@@ -81,15 +82,20 @@ export async function render(root, ctx) {
     }
   }
 
-  // 3 · Llegó mercadería: pedidos ya mandados al proveedor que entrega hoy. Se anota en la hoja (+ Entró · Proveedor).
-  const enCamino = ordenes.filter(o => o.estado === 'enviada' && (!o.proveedor_id || entregaHoy((provs.get(o.proveedor_id) || {}).dias_entrega, dow)));
-  const nombresProv = [...new Set(enCamino.map(o => (provs.get(o.proveedor_id) || {}).nombre || 'Proveedor'))];
+  // 3 · Llegó mercadería: pedidos ya mandados al proveedor que entrega hoy → #/llego (marcar Llegó / Llegó menos / No vino,
+  // suma al stock). Se tilda cuando no queda ninguno de hoy sin marcar. Los de días anteriores que nadie marcó: "Pedidos
+  // sin marcar". Shopping: lo que llega se anota en la hoja (+ Entró · Proveedor); #/llego queda como acceso abajo.
+  const provDe = (o) => provs.get(o.proveedor_id) || {};
+  const enviadas = ordenes.filter(o => o.estado === 'enviada');
+  const atrasados = enviadas.filter(o => debioLlegar(o.creado_en, provDe(o).dias_entrega, fecha));
+  const enCamino = enviadas.filter(o => (shopping || !atrasados.includes(o)) && (!o.proveedor_id || entregaHoy(provDe(o).dias_entrega, dow)));
+  const nombresProv = [...new Set(enCamino.map(o => provDe(o).nombre || 'Proveedor'))];
   const entroHoy = movs.filter(m => m.tipo === 'entro' && m.otro === PROVEEDOR);
   const llegaTx = `${nombresProv.join(' · ')} ${nombresProv.length === 1 ? 'llega' : 'llegan'} hoy`;
   if (!shopping) {
-    // En los locales que elaboran lo que llega se carga con la factura (la apertura de mañana ya lo suma).
-    if (nombresProv.length && lsGet(claveFactura(lid, fecha))) hecho('Factura subida');
-    else if (nombresProv.length) tarea('llego', 'Recibir mercadería', llegaTx + ' · subí la factura', '#/subir-factura', ir('subir-factura'));
+    if (nombresProv.length) tarea('llego', 'Llegó mercadería', llegaTx + ' · marcá lo que vino', '#/llego', ir('llego'));
+    else if (lsGet(claveLlego(lid, fecha))) hecho('Llegó mercadería', 'Marcado');
+    if (atrasados.length) tarea('sin-marcar', 'Pedidos sin marcar', `${atrasados.length} ${atrasados.length === 1 ? 'pedido de días anteriores' : 'pedidos de días anteriores'} · marcá si llegó`, '#/llego', ir('llego'));
   } else if (entroHoy.length) hecho('Mercadería anotada', `${entroHoy.length} ${entroHoy.length === 1 ? 'producto' : 'productos'} en la hoja`);
   else if (nombresProv.length && !sinSQL) tarea('llego', 'Recibir mercadería', llegaTx, '#/hoja', aHoja(null));
 
@@ -144,6 +150,8 @@ export async function render(root, ctx) {
   });
   // Shopping: Retiros a mano siempre (qué sale del depósito y a dónde va).
   const retiro = shopping ? botonGrande({ titulo: 'Anotar un retiro', sub: 'Qué sale del depósito y a dónde va', href: '#/retiros', onClick: ir('retiros'), attrs: { 'data-tarea': 'retiros' } }) : null;
+  const nEspera = ordenes.filter(o => ESPERA.includes(o.estado)).length;
+  const accLlego = shopping && nEspera ? botonGrande({ titulo: 'Marcar lo que llegó', sub: `${nEspera} ${nEspera === 1 ? 'pedido en camino' : 'pedidos en camino'}`, href: '#/llego', onClick: ir('llego'), attrs: { 'data-acceso': 'llego' } }) : null;
   const todoListo = de3.every(m => m.hecho);
   mount(root,
     cabeza(arriba, nombre),
@@ -152,6 +160,6 @@ export async function render(root, ctx) {
     lineaTurno(de3.map(m => ({ id: m.id, titulo: m.titulo, estado: m.estado }))),
     todoListo ? h('div', { class: 'hoy-vacio empty' }, h('b', { class: 'empty-t', text: 'Todo listo por hoy' }), h('span', { text: 'Cuando haya algo para hacer, aparece acá.' })) : null,
     h('div', { class: 'hoy-turno' }, cajas),
-    retiro ? h('div', { class: 'bg-lista hoy-lista' }, retiro) : null,
+    retiro || accLlego ? h('div', { class: 'bg-lista hoy-lista' }, retiro, accLlego) : null,
     principal ? h('div', { class: 'hoy-principal' }, botonGrande({ titulo: principal.texto, sub: principal.sub, principal: true, href: principal.href, onClick: principal.onClick, attrs: { 'data-principal': principal.clave } })) : null);
 }
