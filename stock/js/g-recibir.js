@@ -6,7 +6,7 @@
 // «Llegó incompleto» con el faltante registrado, que se reclama al proveedor por WhatsApp («Reclamar faltante»).
 // Al cargar el costo, si sube más de 5 % contra el último precio pagado al mismo proveedor, la fila lo avisa.
 import { mount, h, fmtNum, parseNum, porTexto, fechaCorta, tokens, coincide, esCarta, plural, lsGet, lsSet, hoyISO, sumarDias } from './util.js';
-import { swr, ordenesPorEstado, ordenesHistorial, registrarRecepcion, facturasLocales, marcarFacturaLocal, urlComprobante, historialPrecios, mensajeError } from './api.js';
+import { swr, ordenesPorEstado, ordenesHistorial, registrarRecepcion, cerrarPedidosViejos, facturasLocales, marcarFacturaLocal, urlComprobante, historialPrecios, mensajeError } from './api.js';
 import { G, cargarG, nombreLocal, razonLocal, refrescarPrecio } from './datos.js';
 import { esqueleto, vacio, toast, icon, hoja, subnav, banner, listaGrupo, filaLista, SUBNAV_COMPRAS } from './ui.js';
 import { estadoCompra, textoEstado, claseEstado, faltantesDe, textoReclamo, subaPrecio, textoSuba, ultimoPrecio } from './compras-estado.js';
@@ -14,6 +14,7 @@ import { whatsappAR } from './pagos-util.js';
 
 const ESPERA = ['enviada', 'parcial'];
 const DIAS_INCOMPLETAS = 7;
+const DIAS_VIEJOS = 5;  // enviados hace más que esto sin marcar: se ofrece darlos por llegados tal cual
 const nombreProd = (id) => (G.prods.get(id) || {}).nombre || 'Producto';
 
 // Hoja con el texto para reclamar lo que faltó: se abre el chat del proveedor con el mensaje o se copia.
@@ -233,9 +234,40 @@ export async function render(root, ctx) {
       ...subidas.map(tarj));
   }
 
+  // Pedidos enviados hace más de 5 días que nadie marcó: se pueden dar por llegados tal cual (suma lo pedido al stock).
+  function viejosEl() {
+    const limite = Date.now() - DIAS_VIEJOS * 864e5;
+    const viejos = ordenes.filter(o => o.estado === 'enviada' && new Date(o.creado_en).getTime() < limite);
+    if (!viejos.length) return null;
+    const n = viejos.length;
+    const btn = h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'data-accion': 'viejos', text: 'Marcar como llegados tal cual', on: { click: () => confirmarViejos(viejos) } });
+    return h('section', { class: 'banner banner-warn rec-viejos', role: 'status' }, icon('alerta', 18),
+      h('div', { class: 'rec-viejos-tx' },
+        h('b', { text: `${n} ${n === 1 ? 'pedido enviado' : 'pedidos enviados'} hace más de ${DIAS_VIEJOS} días sin marcar como recibidos` }),
+        h('span', { text: 'Si ya llegaron, marcalos como llegados tal cual: suma lo pedido al stock.' }), btn));
+  }
+  function confirmarViejos(viejos) {
+    const porLocal = new Map();
+    for (const o of viejos) porLocal.set(o.local_id, (porLocal.get(o.local_id) || 0) + 1);
+    const filas = [...porLocal].map(([lid, k]) => filaLista({ texto: `${nombreLocal(lid)} · ${k} ${k === 1 ? 'pedido' : 'pedidos'}`, clase: 'rec-viejos-local' }));
+    const ok = h('button', { class: 'btn btn-primary btn-block btn-lg', type: 'button', 'data-accion': 'confirmar-viejos', text: `Sí, marcar ${viejos.length} como llegados`, on: { click: async () => {
+      if (ok.disabled) return;
+      ok.disabled = true; ok.textContent = 'Guardando…';
+      try {
+        const n = await cerrarPedidosViejos(viejos.map(o => o.id));
+        cerrar();
+        toast(`Listo: ${n} ${n === 1 ? 'pedido quedó recibido' : 'pedidos quedaron recibidos'} y lo pedido sumó al stock.`, 'ok');
+        await recargar();
+      } catch (e) { ok.disabled = false; ok.textContent = `Sí, marcar ${viejos.length} como llegados`; toast(mensajeError(e), 'error'); }
+    } } });
+    const { cerrar } = hoja('Marcar como llegados', h('div', { class: 'form rec-viejos-conf' },
+      h('p', { class: 'sub', text: 'Cada pedido queda recibido con lo que se pidió, como si hubiera llegado todo: lo pedido se suma al stock del local. Usalo para pedidos que ya llegaron y nadie marcó.' }),
+      listaGrupo(null, filas)), { pie: ok });
+  }
+
   function pintar() {
     if (!ctx.alive()) return;
-    mount(root, cab, ...nav, subidasEl(), ...(ordenes.length ? ordenes.map(tarjeta) : [vacio('Nada para recibir', 'Los pedidos enviados por WhatsApp aparecen acá. Si llegó algo pedido por fuera, usá «Recibir con factura».')]), incompletasEl());
+    mount(root, cab, ...nav, viejosEl(), subidasEl(), ...(ordenes.length ? ordenes.map(tarjeta) : [vacio('Nada para recibir', 'Los pedidos enviados por WhatsApp aparecen acá. Si llegó algo pedido por fuera, usá «Recibir con factura».')]), incompletasEl());
   }
   mount(root, cab, ...nav, esqueleto(3));
   await cargarG(['prods', 'provs', 'locales', 'precios'], () => {});
