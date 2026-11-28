@@ -2414,3 +2414,5 @@ a.ct-a:hover, button.ct-a:hover { background: var(--fill); }
 .rec-viejos { align-items: flex-start; margin-bottom: 14px; }
 .rec-viejos-tx { display: grid; gap: 6px; justify-items: start; }
 .rec-viejos-conf { display: grid; gap: 14px; }
+/* Llegó: en el detalle de un pedido alcanza con «‹ Pedidos en camino» (no repetir «‹ Hoy» arriba). */
+.volver-hoy:has(~ * .llego-atras), .volver-hoy:has(~ .llego-atras) { display: none; }
