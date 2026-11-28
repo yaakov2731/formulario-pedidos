@@ -2,7 +2,7 @@
 // El sugerido sale de reposicion.js (lo mismo que el resultado del cierre): uso por día abierto × días que abre la semana
 // − lo que quedó en el último cierre − lo pedido sin recibir, al bulto. Cada fila sugerida lleva "urgente" (no alcanza para
 // la próxima apertura) o "semana". Sin historial: el campo vacío y "Sin historial todavía", nunca un número inventado.
-import { mount, h, norm, fmtNum, groupBy, porTexto, porTandas, lsGet, lsSet, debounce, esCarta, avisoCierre, esFlorida, esMartin, fechaCorta, ESTADOS, esBulto, factorDe, textoStock, plural, jornadaISO, sumarDias } from './util.js';
+import { mount, h, norm, fmtNum, groupBy, porTexto, porTandas, lsGet, lsSet, debounce, esCarta, avisoCierre, esFlorida, esMartin, fechaCorta, ESTADOS_LOCAL, esBulto, factorDe, textoStock, plural, jornadaISO, sumarDias } from './util.js';
 import { swr, cargarCatalogo, cargarStock, cargarProveedoresBasico, cargarLocales, buscarServidor, misOrdenes, crearOrdenSolo, agregarItems, mensajeError, datosReposicion } from './api.js';
 import { icon, stepper, esqueleto, vacio, banner, toast, campo, tituloGrande, botonFijo, listaGrupo, filaLista } from './ui.js';
 import { entregaDe } from './sugerido.js';
@@ -494,15 +494,19 @@ function seccionMis(solo = false) {
   if (S.misErr) sec.append(banner(S.misErr, 'warn'));
   if (!S.mis.length) { sec.append(h('p', { class: 'mis-vacio', text: 'Todavía no enviaste pedidos.' })); return sec; }
   const prods = new Map(S.prods.map(p => [p.id, p]));
-  sec.append(h('div', { class: 'ped-lista' }, S.mis.slice(0, MAX_MIS).map(o => {
-    const items = (o.orden_items || []).filter(i => Number(i.cantidad_pedida) > 0); // sin lo que gerencia agregó al recibir
+  // Primero lo que está en camino (con "Llegó" para marcar lo que vino), después los incompletos y el resto, lo nuevo arriba.
+  const orden = { enviada: 0, parcial: 1 };
+  const lista = S.mis.slice().sort((a, b) => (orden[a.estado] ?? 2) - (orden[b.estado] ?? 2) || String(b.creado_en).localeCompare(String(a.creado_en)));
+  sec.append(h('div', { class: 'ped-lista' }, lista.slice(0, MAX_MIS).map(o => {
+    const items = (o.orden_items || []).filter(i => Number(i.cantidad_pedida) > 0 && !i.excluido); // sin lo agregado al recibir ni lo destildado
     const det = h('ul', { class: 'ped-items', hidden: true }, items.map(i => { const p = prods.get(i.producto_id); return h('li', {}, h('span', { text: p ? p.nombre : 'Producto' }), h('b', { class: 'num', text: fmtNum(i.cantidad_pedida, 3) + (p && p.unidad_compra ? ' ' + plural(p.unidad_compra, Number(i.cantidad_pedida)) : '') })); }));
     const prov = S.provs.get(o.proveedor_id);
     return h('article', { class: 'ped' },
       h('button', { class: 'ped-b', type: 'button', 'aria-expanded': 'false', on: { click: (e) => { const b = e.currentTarget; det.hidden = !det.hidden; b.setAttribute('aria-expanded', String(!det.hidden)); } } },
         h('span', { class: 'ped-prov', text: prov ? prov.nombre : (o.proveedor_id ? 'Proveedor' : 'Sin proveedor') }),
-        h('span', { class: 'estado estado-' + o.estado, text: ESTADOS[o.estado] || o.estado }),
+        h('span', { class: 'estado estado-' + o.estado, text: ESTADOS_LOCAL[o.estado] || o.estado }),
         h('span', { class: 'ped-meta', text: `${fechaCorta(o.creado_en)} · ${items.length} ${items.length === 1 ? 'ítem' : 'ítems'}${o.cargado_por_nombre ? ' · ' + o.cargado_por_nombre : ''}` })),
+      o.estado === 'enviada' || o.estado === 'parcial' ? h('a', { class: 'btn btn-primary btn-sm ped-llego', href: '#/llego/' + encodeURIComponent(o.id), 'data-llego': o.id, text: o.estado === 'parcial' ? 'Llegó el resto' : 'Llegó' }) : null,
       det, o.nota ? h('p', { class: 'ped-nota', text: 'Nota: ' + o.nota }) : null);
   })));
   return sec;

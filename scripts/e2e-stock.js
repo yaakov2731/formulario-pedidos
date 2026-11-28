@@ -551,7 +551,7 @@ const irSec = async (pg, id) => {
   ok(db.log.filter(l => l.rol === 'encargado').every(l => !/ventas|receta|produccion|merma|alias|importar|precio|pago|factura|cuenta_corriente|tablero|comprobante|storage/i.test(l.t)), 'el encargado nunca consulta ventas, recetas, producción, merma ni precios ' + [...new Set(db.log.filter(l => l.rol === 'encargado' && /ventas|receta|produccion|merma|alias|importar|precio|pago|factura|cuenta_corriente|tablero|comprobante|storage/i.test(l.t)).map(l => l.t))].join());
   ok(db.log.filter(l => l.t === 'rpc/sugerido_pedido').every(l => l.rol !== null), 'sugerido_pedido solo con sesión');
   ok(await e.locator('.ped').count() === 4, 'Mis pedidos lista 4 pedidos');
-  ok((await e.locator('.ped').first().innerText()).includes('En revisión'), 'estado "En revisión"');
+  ok((await e.locator('.ped').first().innerText()).includes('Esperando aprobación'), 'estado "Esperando aprobación" (borrador, en palabras del encargado)');
   await e.locator('.ped-b').first().click();
   await shot(e, '05-mis-pedidos-m', true);
   ok(await e.locator('a[data-nav]').count() === 4 || await e.locator('.tab').count() >= 2, 'encargado solo tiene Pedir / Mis pedidos / Notas / Salir');
