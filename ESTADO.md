@@ -1,6 +1,12 @@
 # Estado de continuidad · Pedidos Semanales
 
-Actualizado: 28 de noviembre de 2026 (Llegó mercadería). Coordinador: Claude Code. Rama: `claude/upbeat-faraday-v6k36x`.
+Actualizado: 29 de noviembre de 2026 (rediseño v3 Acero y comanda). Coordinador: Claude Code. Rama: `claude/upbeat-faraday-v6k36x`.
+
+## Rediseño v3 "Acero y comanda" (29/11/2026, rama `claude/project-thread-0e7y95`)
+- Diagnóstico: la app mezclaba 3 estilos (encargado negro/dorado, gerencia blanca con módulos de 5 colores, pantallas internas oscuras). Opciones en `/mnt/project-files/rediseno-v3/opciones.html`; se aplicó la A (recomendada) mientras el dueño elige.
+- `stock.css`: un solo bloque de tokens para todos los roles (sin `:root[data-rol]`, sin `[data-modulo]`, sin modo oscuro): fondo acero #E9EAEC, tickets blancos con borde picado arriba (`--picado`), texto #141518, rojo #D3361F solo para la acción principal, Archivo + Archivo Narrow (rótulos) + JetBrains Mono (`--font-num`). `--mod-*` neutros; Problemas en caja negra. Sin cambios de lógica ni de JS salvo `colorBarra` (main.js) y fuentes/theme-color en index.html y manifest.
+- Pruebas: verify-stock (check v2 reemplazado por v3), verify-v2 OK; e2e inicio (ajustado a v3), hoy, guiado, llego, decidir, cierre, comprar, por-producto, stock, recibir OK; shopping 4, hoja 2, sugerido 1 fallas que ya estaban en main.
+- Capturas: `/mnt/project-files/rediseno-v3/antes-app/`, `/app/` y `antes-despues-*.png`.
 
 ## Llegó mercadería: el encargado marca lo que vino (28/11/2026, rama `claude/project-thread-l1sxbd`, sin push ni PR)
 - Problema: 68 pedidos en 'enviada' desde el 15/11 y ninguno recibido: `recibir_orden` es solo de gerencia y la tarea del encargado llevaba a subir la factura. Sin recepción el stock no sube.

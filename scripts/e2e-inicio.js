@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Prueba de punta a punta (manual, no corre en CI) del rediseño v2 de gerencia: Inicio "¿Qué hacemos?" con 5 módulos de
 // color y Costos (lista y ficha de plato). Domingo 22/11/2026 (datos de e2e-reposicion-datos.js + platos, recetas y
-// ventas de esta prueba; API mockeada). Al final, el encargado: tema negro y dorado y ningún "$" en sus pantallas.
+// ventas de esta prueba; API mockeada). Al final, el encargado: mismo tema acero (v3) y ningún "$" en sus pantallas.
 // Cuentas a mano (últimos 28 días, precio de venta = importe ÷ cantidad de Núcleo):
 //   Choripán (Umo): 0,2 kg chorizo × 8000 + 1 pan (pack 12 × 3600 → 300) = 1900; vende 10 × 6000 → 32 %, sugiere 6400.
 //   Mollejas (Umo): 0,25 kg × 9000 = 2250; vende 5 × 9000 → 25 % (dentro de la meta, sin sugerencia).
@@ -99,8 +99,8 @@ function datos() {
     ok(pr.n === '2' && pr.t === 'Trento Café sin cierre anoche' && pr.s === 'y 1 más', `${n}: Problemas 2, primero el cierre de Trento · ${JSON.stringify(pr)}`);
     ok(await p.evaluate(() => { const g = document.querySelector('.tm.is-ancho'); return g && g.dataset.mod === 'problemas' && g.getBoundingClientRect().width > document.querySelector('.tm[data-mod="stock"]').getBoundingClientRect().width * 1.5; }), `${n}: Problemas va a lo ancho`);
     const colores = await p.evaluate(() => ['stock', 'pedidos', 'costos', 'recetas', 'problemas'].map(m => getComputedStyle(document.querySelector(`.tm[data-mod="${m}"]`)).backgroundColor));
-    ok(colores.join(' ') === 'rgb(47, 111, 228) rgb(31, 157, 99) rgb(233, 169, 19) rgb(238, 122, 30) rgb(216, 67, 75)', `${n}: colores de módulo · ${colores.join(' ')}`);
-    ok(await fondo(p) === 'rgb(246, 247, 249)', `${n}: gerencia clara #F6F7F9`);
+    ok(colores.join(' ') === 'rgb(255, 255, 255) rgb(255, 255, 255) rgb(255, 255, 255) rgb(255, 255, 255) rgb(20, 21, 24)', `${n}: v3 tickets blancos y Problemas en negro · ${colores.join(' ')}`);
+    ok(await fondo(p) === 'rgb(233, 234, 236)', `${n}: v3 fondo acero #E9EAEC`);
     ok(!inventado(await txt(p, '#view')), `${n}: Inicio sin NaN, $ 0 ni 0 % inventados`);
     ok(await sinDesborde(p), `${n}: Inicio sin scroll horizontal`);
     await foto(p, `${n}-inicio.png`, false);
@@ -154,17 +154,17 @@ function datos() {
   {
     const { c, p } = await abrir(390, datos(), '#/inicio', { esquema: 'dark' });
     await listo(p);
-    ok(await fondo(p) === 'rgb(18, 20, 26)', 'oscuro: gerencia sigue al teléfono (#12141A)');
+    ok(await fondo(p) === 'rgb(233, 234, 236)', 'oscuro: v3 un solo tema claro aunque el teléfono esté en oscuro (#E9EAEC)');
     await foto(p, 'celular-inicio-oscuro.png');
     await c.close();
   }
 
-  // ===== Encargado: negro y dorado fijo, sin "$" =====
+  // ===== Encargado: mismo tema acero que gerencia (v3), sin "$" =====
   for (const esquema of ['light', 'dark']) {
     const db = datos();
     const { c, p } = await abrir(390, db, '#/hoy', { esquema, quien: U.umo });
     await p.waitForSelector('.ct');
-    ok(await fondo(p) === 'rgb(13, 12, 10)', `encargado (${esquema}): fondo negro #0D0C0A aunque el teléfono esté en ${esquema === 'light' ? 'claro' : 'oscuro'}`);
+    ok(await fondo(p) === 'rgb(233, 234, 236)', `encargado (${esquema}): fondo acero #E9EAEC igual que gerencia aunque el teléfono esté en ${esquema === 'light' ? 'claro' : 'oscuro'}`);
     ok(!(await p.evaluate(() => document.documentElement.dataset.modulo)), `encargado (${esquema}): sin módulos de color`);
     const tabs = await p.locator('.tabbar .tab span').allInnerTexts();
     ok(tabs.join(' · ').toLowerCase() === 'hoy · pedidos · más', `encargado: barra "Hoy · Pedidos · Más" · ${tabs.join(' · ')}`);

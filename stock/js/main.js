@@ -103,13 +103,10 @@ let ctx = null;
 let ticket = 0;
 let limpiar = null;
 
-// Color de la barra del sistema: negro del turno para el encargado y Entrar; claro/oscuro de gerencia según el teléfono.
+// Color de la barra del sistema: gris acero del tema único (rediseño v3), igual para todos los roles.
 function colorBarra(rol) {
-  const g = rol === 'gerencia' || rol === 'contadora';
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => {
-    const oscuro = /dark/.test(m.getAttribute('media') || '');
-    m.setAttribute('content', g ? (oscuro ? '#12141A' : '#F6F7F9') : '#0D0C0A');
-  });
+  void rol;
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', '#E9EAEC'));
 }
 
 function registrarSW() {
