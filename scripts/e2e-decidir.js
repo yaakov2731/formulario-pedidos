@@ -80,7 +80,7 @@ function datos() {
     await p.waitForSelector('.dec');
     ok(await p.evaluate(() => location.hash) === '#/decidir', `${n}: la tarjeta Problemas abre #/decidir`);
     const tabs = ancho === 390 ? await p.locator('.tabbar .tab span').allInnerTexts() : await p.locator('.side-nav .side-link:not(.side-out) span').allInnerTexts();
-    ok(tabs.join(' · ') === 'Inicio · Stock · Pedidos · Costos · Más', `${n}: barra "Inicio · Stock · Pedidos · Costos · Más" · ${tabs.join(' · ')}`);
+    ok(tabs.join(' · ') === 'Inicio · Stock · Compras · Costos · Más', `${n}: barra "Inicio · Stock · Compras · Costos · Más" · ${tabs.join(' · ')}`);
     ok(await p.evaluate(() => document.documentElement.dataset.rol) === 'gerencia', `${n}: tema de gerencia (data-rol)`);
     const nDec = await p.locator('.dec').count();
     ok(await txt(p, '.vista-head .titulo') === 'Problemas' && (await txt(p, '.vista-head .sub')).startsWith(`${nDec} cosas para decidir`), `${n}: título "Problemas" y "${nDec} cosas para decidir"`);
@@ -96,11 +96,11 @@ function datos() {
     // Aceptar la suba: se va y baja el contador.
     await p.locator('[data-decidir="precio"] [data-accion="Aceptar"]').click();
     ok(await p.locator('[data-decidir="precio"]').count() === 0 && (await txt(p, '.vista-head .sub')).startsWith(`${nDec - 1} cosas para decidir`), `${n}: Aceptar saca la suba y descuenta`);
-    // Aprobar: abre Compras en el proveedor, sin aprobar nada.
+    // Aprobar: abre Compras paso 1 con el ticket del primer local abierto y resaltado, sin aprobar nada.
     const patches = db.patches.length;
     await p.locator(`[data-decidir="pedidos"][data-prov="${PV.barcena}"] [data-accion="Aprobar"]`).click();
-    await p.waitForSelector('.grupo-prov');
-    ok(await p.evaluate(() => location.hash) === '#/compras' && await p.locator('.grupo-prov.is-ver[data-prov="Barcena"]').count() === 1, `${n}: Aprobar abre Compras en Barcena`);
+    await p.waitForSelector('.ap-local');
+    ok(await p.evaluate(() => location.hash) === '#/pedidos' && await p.locator(`.ap-local.is-ver[data-local="${L.tre}"]:not(.is-plegado)`).count() === 1, `${n}: Aprobar abre el paso 1 con el ticket de Trento Café`);
     ok(db.patches.length === patches && db.ordenes.filter(o => o.estado === 'aprobada').length === 0, `${n}: no aprueba con un toque`);
     ok(await p.locator('.tab.is-active, .side-link.is-active').first().getAttribute('data-nav') === 'pedidos', `${n}: queda marcada la pestaña Pedidos`);
 

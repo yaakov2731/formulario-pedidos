@@ -342,8 +342,9 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
     const { c, p } = await abrir(U_ENC, db, '#/mis-pedidos');
     await p.waitForSelector('.ped');
     const est = await texto(p, '.ped .estado');
-    ok(est.slice(0, 2).join('|') === 'En camino|En camino', 'Pedidos: los en camino primero · ' + est.join('|'));
-    ok(est.includes('Esperando aprobación') && est.includes('Llegó incompleto') && est.includes('Recibido'), 'Pedidos: estados en palabras del encargado · ' + est.join('|'));
+    const llegar = await texto(p, '.mis-llegar .ped .estado');
+    ok(llegar.length === 3 && llegar.every(x => /En camino|Llegó incompleto/.test(x)) && est.slice(0, 3).join('|') === llegar.join('|'), 'Pedidos: "Por llegar" primero (en camino e incompletos) · ' + est.join('|'));
+    ok(est.includes('Para aprobar') && est.includes('Llegó incompleto') && est.includes('En camino'), 'Pedidos: estados con las mismas palabras que gerencia · ' + est.join('|'));
     ok(await p.locator('.ped a[data-llego="o-bar"]').count() === 1 && await p.locator('.ped a[data-llego="o-mar"]').count() === 1 && await p.locator('.ped a[data-llego="o-bor"]').count() === 0, 'Pedidos: botón "Llegó" solo en los en camino');
     ok(await p.locator('.ped a[data-llego="o-bar"]').getAttribute('href') === '#/llego/o-bar' && (await p.locator('.ped a[data-llego="o-bar"]').innerText()).trim() === 'Llegó', 'Pedidos: "Llegó" abre #/llego/<id>');
     await shot(p, '06-pedidos', { full: true });

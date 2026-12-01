@@ -60,7 +60,7 @@ const num = (s) => Number(String(s).replace(/\./g, '').replace(',', '.'));
     const k = kpis.map(x => x.replace(/\s+/g, ' ').trim());
     if (A) {
       const tabs = (await p.locator('.tabbar .tab').allInnerTexts()).map(x => x.trim()).join(',');
-      ok(tabs === 'Inicio,Stock,Pedidos,Costos,Más' && await p.locator('.tab.is-active').getAttribute('data-nav') === 'pedidos', 'barra de gerencia: Inicio · Stock · Pedidos · Costos · Más (Comprar queda marcada en Pedidos) · ' + tabs);
+      ok(tabs === 'Inicio,Stock,Compras,Costos,Más' && await p.locator('.tab.is-active').getAttribute('data-nav') === 'pedidos', 'barra de gerencia: Inicio · Stock · Compras · Costos · Más (Comprar queda marcada en Compras) · ' + tabs);
       ok(/Compra de la semana \$/.test(k[0]), 'KPI compra de la semana en pesos · ' + k[0]);
       ok(/^Para hoy \d+ no alcanzan para el domingo/.test(k[1]), 'KPI urgentes: Umo cerró el sábado y abre hoy → "Para hoy" · ' + k[1]);
       ok(k.length === 3 && !k.some(x => /Cierres de anoche/.test(x)), 'quedan 3 KPI, sin la de cierres · ' + k.length);
@@ -130,17 +130,11 @@ const num = (s) => Number(String(s).replace(/\./g, '').replace(',', '.'));
     await shot(p, `07-ficha-producto-${n}`);
     await p.keyboard.press('Escape');
     // ---- Pedidos ----
-    await ir(p, '#/pedidos', A ? '#view' : '.kb');
-    if (A) ok(await p.locator('.kb').count() === 0, '390: Pedidos sigue en lista (sin columnas)');
-    else {
-      const cols = await p.locator('.kb-col').evaluateAll(xs => xs.map(x => x.getAttribute('data-col')));
-      ok(cols.join(',') === 'aprobar,enviado,recibido', '1300: Pedidos en tres columnas · ' + cols.join(','));
-      ok(await p.locator('.kb-col[data-col="aprobar"] .kb-card').count() === 1 && await p.locator('.kb-col[data-col="enviado"] .kb-card').count() === 1, 'el borrador de Trento por aprobar, la orden de Florida enviada');
-      await shot(p, `08-pedidos-columnas-${n}`);
-      await p.locator('.kb-col[data-col="aprobar"] .kb-card').first().click();
-      ok(await p.waitForSelector('dialog.sheet[open]').then(() => true, () => false), 'una tarjeta abre el detalle');
-      await p.keyboard.press('Escape');
-    }
+    await ir(p, '#/pedidos', '.ap-local');
+    ok(await p.locator('.kb').count() === 0 && await p.locator('.ap-local').count() === 1 && await p.locator(`.ap-local[data-local="${L.tre}"] [data-accion="aprobar-local"]`).count() === 1,
+      `${ancho}: Compras paso 1 con un ticket por local (el borrador de Trento, con "Aprobar Trento Café"); lo enviado no está acá`);
+    ok(await sinDesborde(p), `${ancho}: paso 1 sin desborde`);
+    if (!A) await shot(p, `08-pedidos-aprobar-${n}`);
     if (A) await shot(p, `08-pedidos-${n}`);
     // ---- Ajustes ----
     await ir(p, '#/ajustes', '.aj-local');
