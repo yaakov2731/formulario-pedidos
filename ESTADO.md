@@ -1,6 +1,19 @@
 # Estado de continuidad · Pedidos Semanales
 
-Actualizado: 29 de noviembre de 2026 (rediseño v3 Acero y comanda). Coordinador: Claude Code. Rama: `claude/upbeat-faraday-v6k36x`.
+Actualizado: 1 de diciembre de 2026 (Compras en tres pasos). Coordinador: Claude Code. Rama: `claude/project-thread-ratand`.
+
+## Compras en tres pasos: 1 Aprobar · 2 Enviar · 3 Llega (01/12/2026, rama `claude/project-thread-ratand`, sin push ni PR)
+- Propuesta aprobada: `/mnt/project-files/pedidos-orden/propuesta.src.html`. Sin SQL: aprobar es solo `ordenes.estado` borrador → aprobada.
+- Gerencia: la pestaña se llama **Compras** (id `pedidos` igual). Subnav `navCompras` (ui.js) con contador de pendientes: Aprobar = locales con borrador, Enviar = proveedores con aprobado, Llega = enviados/parciales (clave swr `g:ord:pasos`).
+- Paso 1 (`#/pedidos`, `vistaAprobar` en g-pedidos.js): un ticket por local agrupado por proveedor (Producto · Cantidad editable · Unidad · Precio · Subtotal; en celular sin precio), "Agregar producto", "Aprobar <Local>" (aprueba lo que tiene proveedor; lo que no, queda con chip "Falta proveedor" + selector/sugerido y lo avisa un toast), "Cancelar pedido", líneas grises "Ya aprobado" y "No pidieron esta semana" (desde el lunes). El primer ticket abierto, los demás con "Revisar y aprobar". Decidir → Aprobar abre el ticket del local (`stock:ver-local`).
+- Paso 2 (`#/compras` y Por producto): solo lo aprobado con proveedor; sin aprobar ni aviso de aprobar. Mover un producto hereda el estado (sigue en el paso 2); agregar desde la tarjeta entra aprobado.
+- Paso 3 (`#/recibir`): lo enviado, lo más viejo primero; "Historial" al final (recibidas de 7 días). "Borrar todos los pedidos" pasó a Más → Ajustes.
+- Mismas palabras en los dos roles: Para aprobar · Aprobado · En camino · Llegó · Llegó incompleto.
+- Encargado (`#/mis-pedidos`): botón "Hacer pedido" → `#/pedir-prov`, grupos "Por llegar" (con "Llegó") y "Pedidos de esta semana", línea gris "Llegaron (últimos 7 días)". Sin precios; "Pedido" en vez de "Sin proveedor". Más ya no tiene "Pedir de la lista completa" (la ruta `#/pedir` sigue).
+- SW: la versión la pone el deploy (`stock-v1` → sha), no se toca a mano.
+- Pruebas: verify-stock y verify-v2 OK; e2e-pedidos-pasos (nuevo) 50 OK; por-producto, comprar, decidir, llego, hoy, inicio, razon, guiado, sugerido OK; e2e-recibir ahora completo (65 OK, antes cortaba en `.gh-sem`); e2e-stock 313 OK hasta el final (antes cortaba en `.ped-tabla`) con 1 error de consola por `rpc/contar_local` sin mock (no es de este cambio). Igual que en main: e2e-gasto 2 fallas (por categoría / por proveedor), e2e-shopping 4, e2e-hoja 3.
+- Capturas: `/mnt/project-files/pedidos-orden/despues/`.
+- Próximo paso: revisar capturas con el dueño, probar en el teléfono y publicar.
 
 ## Rediseño v3 "Acero y comanda" (29/11/2026, rama `claude/project-thread-0e7y95`)
 - Diagnóstico: la app mezclaba 3 estilos (encargado negro/dorado, gerencia blanca con módulos de 5 colores, pantallas internas oscuras). Opciones en `/mnt/project-files/rediseno-v3/opciones.html`; se aplicó la A (recomendada) mientras el dueño elige.

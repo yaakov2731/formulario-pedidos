@@ -1,10 +1,10 @@
 // Gerencia · Ajustes: qué días abre cada local y si abre los feriados (locales.dias_abre y abre_feriados, 0032).
 // Con esto la app sabe si lo que falta hay que comprarlo "para mañana" o para la próxima vez que abre. Abajo, los próximos
 // feriados nacionales (feriados.js) y cómo calcula la app. Sin 0032 se ve igual pero no se puede guardar.
-import { mount, h, elabora, porTexto, hoyISO, fechaLarga } from './util.js';
-import { guardarLocal, hayColumnaDiasAbre, hayColumnaAvisos, avisoToken, AVISOS_URL, AVISOS_APIKEY, mensajeError } from './api.js';
+import { mount, h, elabora, porTexto, hoyISO, fechaLarga, lsSet } from './util.js';
+import { guardarLocal, hayColumnaDiasAbre, hayColumnaAvisos, avisoToken, AVISOS_URL, AVISOS_APIKEY, borrarTodosLosPedidos, limpiarCache, mensajeError } from './api.js';
 import { G, cargarG } from './datos.js';
-import { esqueleto, banner, toast, tituloGrande, listaGrupo, filaLista } from './ui.js';
+import { esqueleto, banner, toast, tituloGrande, listaGrupo, filaLista, hoja, campo } from './ui.js';
 import { diasDe, proximaApertura } from './reposicion.js';
 import { proximosFeriados } from './feriados.js';
 
@@ -14,6 +14,32 @@ export function normalizarWhatsapp(txt) {
     .map(x => (x.startsWith('54') ? x : (x.startsWith('0') ? '549' + x.slice(1) : '549' + x)))
     .filter((x, i, a) => a.indexOf(x) === i);
 }
+
+// ---------- borrar todos los pedidos (pruebas; antes estaba abajo de Compras → Pedidos) ----------
+function pedirBorrarTodo() {
+  const conf = h('input', { class: 'input', id: 'in-borrar', type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'BORRAR' });
+  const si = h('button', { class: 'btn btn-primary btn-peligro btn-block', type: 'button', 'data-accion': 'borrar-todo-si', disabled: true, text: 'Borrar todos los pedidos' });
+  conf.addEventListener('input', () => { si.disabled = conf.value.trim().toUpperCase() !== 'BORRAR'; });
+  const { cerrar } = hoja('Borrar todos los pedidos', h('div', { class: 'borrar-imp' },
+    h('p', { text: 'Se borran todos los pedidos de todos los locales, en cualquier estado: para aprobar, aprobados, en camino y los que llegaron.' }),
+    banner('Lo que entró al stock al recibir esos pedidos se descuenta. El catálogo, los proveedores, las ventas, las recetas y los pagos no se tocan. No se puede deshacer.', 'error'),
+    campo('Escribí BORRAR para confirmar', conf),
+    h('div', { class: 'acciones' }, si, h('button', { class: 'btn btn-ghost btn-block', type: 'button', text: 'No, dejarlos', on: { click: () => cerrar() } }))));
+  conf.focus();
+  si.addEventListener('click', async () => {
+    si.disabled = true; si.textContent = 'Borrando…';
+    try {
+      const r = await borrarTodosLosPedidos(conf.value.trim());
+      cerrar();
+      lsSet('g:ped:fuera', []);
+      limpiarCache();   // pedidos y stock cambiaron
+      toast(`Pedidos borrados: ${r.pedidos}${r.movimientos ? ` · ${r.movimientos} entradas de stock descontadas` : ''}`, 'ok');
+    } catch (e) { toast(mensajeError(e), 'error'); si.disabled = false; si.textContent = 'Borrar todos los pedidos'; }
+  });
+}
+const zonaPruebas = () => h('section', { class: 'zona-pruebas', 'aria-label': 'Pruebas' },
+  h('div', null, h('b', { text: 'Pruebas' }), h('span', { class: 'mute', text: 'Dejá la app limpia antes de empezar a usarla en serio.' })),
+  h('button', { class: 'btn btn-text btn-danger', type: 'button', 'data-accion': 'borrar-todo', on: { click: pedirBorrarTodo } }, 'Borrar todos los pedidos'));
 
 const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
 
@@ -104,6 +130,7 @@ export async function render(root, ctx) {
     conAvisos || !puede ? null : banner('El aviso de cierre por WhatsApp se activa pegando en Supabase el SQL 0033_avisos_whatsapp.sql.', 'warn'),
     ara,
     listaGrupo('Próximos feriados nacionales', proximosFeriados(hoy, 6).map(f => filaLista({ texto: f.nombre, valor: fechaLarga(f.fecha) })), { pie: 'Vienen cargados en la app. Se revisan cada año contra el calendario oficial.' }),
-    listaGrupo('Cómo calcula', [h('p', { class: 'aj-como', text: 'Uso por día = lo que salió (ventas, cocina, merma) o apertura + lo que entró − cierre, repartido entre los días que abrió el local en las últimas 4 semanas. Pedir = uso por día × días que abre la semana − lo que quedó en el cierre − lo pedido sin recibir, redondeado al bulto. Sin al menos 2 semanas de datos el producto queda "Sin historial": la app no inventa un número.' })]));
+    listaGrupo('Cómo calcula', [h('p', { class: 'aj-como', text: 'Uso por día = lo que salió (ventas, cocina, merma) o apertura + lo que entró − cierre, repartido entre los días que abrió el local en las últimas 4 semanas. Pedir = uso por día × días que abre la semana − lo que quedó en el cierre − lo pedido sin recibir, redondeado al bulto. Sin al menos 2 semanas de datos el producto queda "Sin historial": la app no inventa un número.' })]),
+    zonaPruebas());
   pintarAra(false);
 }

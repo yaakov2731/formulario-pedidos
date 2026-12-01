@@ -484,30 +484,45 @@ function pintarProveedores(root, ctx) {
 }
 
 // ---------- Mis pedidos (pestaña propia del encargado) ----------
+// Arriba, un solo botón grande para hacer el pedido (la lista por proveedor con el sugerido). Abajo, en orden de lo que
+// hay que hacer: lo que está por llegar (con "Llegó"), lo de esta semana que gerencia todavía no mandó y, en una línea
+// gris, lo que llegó en los últimos 7 días. Sin montos de dinero.
 function pintarMis(root) {
-  mount(root, cabecera('Mis pedidos', S.local ? S.local.nombre : ''), S.offline ? banner('Sin conexión: mostrando lo último que guardamos.', 'warn') : null, seccionMis(true));
+  mount(root, cabecera('Pedidos', S.local ? S.local.nombre : ''), S.offline ? banner('Sin conexión: mostrando lo último que guardamos.', 'warn') : null,
+    h('a', { class: 'btn btn-primary btn-block btn-lg mis-hacer', href: '#/pedir-prov', 'data-accion': 'hacer-pedido', text: 'Hacer pedido' }),
+    seccionMis(true));
 }
 const MAX_MIS = 20;
+const DIAS_LLEGARON = 7;
 function seccionMis(solo = false) {
   const sec = h('section', { class: 'mis' + (solo ? ' mis-solo' : ''), id: 'mis-pedidos', 'aria-label': 'Mis pedidos' }, solo ? null : h('h2', { class: 'cat-t mis-t', text: 'Mis pedidos' }));
   if (S.mis === null) { sec.append(esqueleto(2)); return sec; }
   if (S.misErr) sec.append(banner(S.misErr, 'warn'));
   if (!S.mis.length) { sec.append(h('p', { class: 'mis-vacio', text: 'Todavía no enviaste pedidos.' })); return sec; }
   const prods = new Map(S.prods.map(p => [p.id, p]));
-  // Primero lo que está en camino (con "Llegó" para marcar lo que vino), después los incompletos y el resto, lo nuevo arriba.
-  const orden = { enviada: 0, parcial: 1 };
-  const lista = S.mis.slice().sort((a, b) => (orden[a.estado] ?? 2) - (orden[b.estado] ?? 2) || String(b.creado_en).localeCompare(String(a.creado_en)));
-  sec.append(h('div', { class: 'ped-lista' }, lista.slice(0, MAX_MIS).map(o => {
+  const nombreProv = (o) => { const prov = S.provs.get(o.proveedor_id); return prov ? prov.nombre : (o.proveedor_id ? 'Proveedor' : 'Pedido'); };
+  const nuevo = (a, b) => String(b.creado_en).localeCompare(String(a.creado_en));
+  const tarjeta = (o) => {
     const items = (o.orden_items || []).filter(i => Number(i.cantidad_pedida) > 0 && !i.excluido); // sin lo agregado al recibir ni lo destildado
     const det = h('ul', { class: 'ped-items', hidden: true }, items.map(i => { const p = prods.get(i.producto_id); return h('li', {}, h('span', { text: p ? p.nombre : 'Producto' }), h('b', { class: 'num', text: fmtNum(i.cantidad_pedida, 3) + (p && p.unidad_compra ? ' ' + plural(p.unidad_compra, Number(i.cantidad_pedida)) : '') })); }));
-    const prov = S.provs.get(o.proveedor_id);
-    return h('article', { class: 'ped' },
+    return h('article', { class: 'ped', 'data-estado': o.estado },
       h('button', { class: 'ped-b', type: 'button', 'aria-expanded': 'false', on: { click: (e) => { const b = e.currentTarget; det.hidden = !det.hidden; b.setAttribute('aria-expanded', String(!det.hidden)); } } },
-        h('span', { class: 'ped-prov', text: prov ? prov.nombre : (o.proveedor_id ? 'Proveedor' : 'Sin proveedor') }),
+        h('span', { class: 'ped-prov', text: nombreProv(o) }),
         h('span', { class: 'estado estado-' + o.estado, text: ESTADOS_LOCAL[o.estado] || o.estado }),
-        h('span', { class: 'ped-meta', text: `${fechaCorta(o.creado_en)} · ${items.length} ${items.length === 1 ? 'ítem' : 'ítems'}${o.cargado_por_nombre ? ' · ' + o.cargado_por_nombre : ''}` })),
-      o.estado === 'enviada' || o.estado === 'parcial' ? h('a', { class: 'btn btn-primary btn-sm ped-llego', href: '#/llego/' + encodeURIComponent(o.id), 'data-llego': o.id, text: o.estado === 'parcial' ? 'Llegó el resto' : 'Llegó' }) : null,
+        h('span', { class: 'ped-meta', text: `${fechaCorta(o.creado_en)} · ${items.length} ${items.length === 1 ? 'producto' : 'productos'}${o.cargado_por_nombre ? ' · ' + o.cargado_por_nombre : ''}` })),
+      o.estado === 'enviada' || o.estado === 'parcial' ? h('a', { class: 'btn btn-primary btn-block ped-llego', href: '#/llego/' + encodeURIComponent(o.id), 'data-llego': o.id, text: o.estado === 'parcial' ? 'Llegó el resto' : 'Llegó' }) : null,
       det, o.nota ? h('p', { class: 'ped-nota', text: 'Nota: ' + o.nota }) : null);
-  })));
+  };
+  const porLlegar = S.mis.filter(o => o.estado === 'enviada' || o.estado === 'parcial').sort((a, b) => String(a.creado_en).localeCompare(String(b.creado_en)));
+  const semana = S.mis.filter(o => o.estado === 'borrador' || o.estado === 'aprobada').sort(nuevo);
+  const desde = sumarDias(jornadaISO(), -DIAS_LLEGARON);
+  const llegaron = S.mis.filter(o => o.estado === 'recibida' && String(o.creado_en).slice(0, 10) >= desde).sort(nuevo);
+  const grupo = (titulo, lista, clase) => lista.length ? h('div', { class: 'mis-grupo ' + clase },
+    h('h2', { class: 'mis-g-t', text: `${titulo} · ${lista.length}` }), h('div', { class: 'ped-lista' }, lista.slice(0, MAX_MIS).map(tarjeta))) : null;
+  sec.append(...[
+    grupo('Por llegar', porLlegar, 'mis-llegar'),
+    grupo('Pedidos de esta semana', semana, 'mis-semana'),
+    llegaron.length ? h('p', { class: 'quiet mis-llegaron' }, 'Llegaron (últimos 7 días): ', h('span', { text: llegaron.slice(0, 8).map(o => `${nombreProv(o)} · ${fechaCorta(o.creado_en).split(' · ')[0]}`).join(', ') })) : null,
+    !porLlegar.length && !semana.length && !llegaron.length ? h('p', { class: 'mis-vacio', text: 'No hay pedidos en curso.' }) : null].filter(Boolean));
   return sec;
 }

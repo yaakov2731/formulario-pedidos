@@ -201,12 +201,13 @@ check('deploy.yml publica stock/ y versiona su SW', /cp -r stock\/\. site\/stock
   const ui = read('js/ui.js');
   const pestanas = (bloque) => (bloque.match(/\{ id: '/g) || []).length;
   const labels = (bloque) => [...bloque.matchAll(/label: '([^']+)'/g)].map(m => m[1]).join(' · ');
-  check('rediseño v2: encargado Hoy · Pedidos · Más (también el Shopping); gerencia Inicio · Stock · Pedidos · Costos · Más con chip de módulo', labels(navEnc) === 'Hoy · Pedidos · Más' && labels(navGer) === 'Inicio · Stock · Pedidos · Costos · Más'
+  check('rediseño v2: encargado Hoy · Pedidos · Más (también el Shopping); gerencia Inicio · Stock · Compras · Costos · Más con chip de módulo', labels(navEnc) === 'Hoy · Pedidos · Más' && labels(navGer) === 'Inicio · Stock · Compras · Costos · Más'
     && /id: 'mis-pedidos', label: 'Pedidos'/.test(navEnc) && /chip-mod/.test(m4) && /dataset\.modulo = modulo/.test(m4) && /miga-mod/.test(m4)
     && pestanas(navCon) <= 4 && /const navDe = \(c\) => NAV\[c\.rol\];/.test(m4) && /'pedir-prov': \(\) => import\('\.\/pedir\.js'\), 'apertura': \(\) => import\('\.\/hoja\.js'\), 'cierre': \(\) => import\('\.\/hoja\.js'\)/.test(m4),
     labels(navEnc) + ' / ' + labels(navGer));
   check('fase 2: Stock sin tercer nivel (Control con filtro Hoy · Semana · Pérdida; Retiros y Conteos se abren desde ahí)', /SUBNAV_CONTROL = \[\['sector', 'Hoy'\], \['control', 'Semana'\], \['perdida', 'Pérdida'\]\]/.test(ui) && /CONTROL_ABRE = \[\['g-retiros', 'Retiros'\], \['conteos', 'Conteos'\]\]/.test(ui) && !/subnav2/.test(ui));
-  check('fase 2: Compras junta Pedidos · Armar (Por proveedor · Por producto) · Recibir · Gasto', /SUBNAV_ARMAR = \[\['compras', 'Por proveedor'\], \['por-producto', 'Por producto'\]\];/.test(ui) && /SUBNAV_COMPRAS = \[\['pedidos', 'Pedidos'\], \['compras', 'Armar', SUBNAV_ARMAR\], \['recibir', 'Recibir'\], \['gasto', 'Gasto'\]\]/.test(ui));
+  check('Compras en tres pasos: 1 Aprobar · 2 Enviar (Por proveedor · Por producto) · 3 Llega · Gasto, con contadores (navCompras)', /SUBNAV_ARMAR = \[\['compras', 'Por proveedor'\], \['por-producto', 'Por producto'\]\];/.test(ui) && /SUBNAV_COMPRAS = \[\['pedidos', '1 Aprobar'\], \['compras', '2 Enviar', SUBNAV_ARMAR\], \['recibir', '3 Llega'\], \['gasto', 'Gasto'\]\]/.test(ui)
+    && /export function navCompras\(actual\)/.test(ui) && /subnav-n/.test(ui) && ['g-pedidos', 'g-por-producto', 'g-recibir', 'g-gasto'].every(f => /navCompras\(/.test(read('js/' + f + '.js'))));
   check('fase 2: un solo selector de local (chipsLocal usa selectorLocal)', /selectorLocal\(\{ locales, clave: 'g:local'/.test(read('js/datos.js')) && !/class: 'chip' \+ \(l\.id === localId/.test(read('js/g-stock.js')));
   check('fase 2: Más es una pantalla para todos los roles', /mas: \(\) => import\('\.\/mas\.js'\)/.test(m4));
   const hy = read('js/hoy.js'), gh = read('js/g-hoy.js');
@@ -217,7 +218,8 @@ check('deploy.yml publica stock/ y versiona su SW', /cp -r stock\/\. site\/stock
 
   // ---- Fase 6 · Compras con un estado, recibir contra lo pedido, reclamo y subas de precio ----
   const ce = read('js/compras-estado.js'), gp = read('js/g-pedidos.js'), gr = read('js/g-recibir.js'), grf = read('js/g-recibir-factura.js');
-  check('fase 6: estados visibles Para aprobar · Para enviar · Enviado · Llegó incompleto · Recibido', ['Para aprobar', 'Para enviar', "'Enviado'", 'Llegó incompleto', "'Recibido'"].every(t => ce.includes(t)));
+  check('fase 6: estados visibles Para aprobar · Aprobado · En camino · Llegó incompleto · Llegó (mismas palabras que el encargado)', ["'Para aprobar'", "'Aprobado'", "'En camino'", 'Llegó incompleto', "'Llegó'"].every(t => ce.includes(t))
+    && ["borrador: 'Para aprobar'", "aprobada: 'Aprobado'", "enviada: 'En camino'", "recibida: 'Llegó'"].every(t => read('js/util.js').includes(t)));
   check('fase 6: Compras y Recibir muestran un solo estado (sin lista de estados por tarjeta)', !/estados\.map\(/.test(gp) && !/ESTADOS\[/.test(gp + gr) && /estadoDeVarias\(os\)/.test(gp) && /claseEstado\(k\)/.test(gr));
   check('fase 6: Recibir abre con lo pedido, «Llegó todo» y «Reclamar faltante»', /'Llegó todo'/.test(gr) && /Reclamar faltante/.test(gr) && /textoReclamo\(/.test(gr) && /razonLocal\(o\.local_id\)/.test(gr));
   check('fase 6: aviso de suba en Recibir y Recibir con factura; Subas de precio en Hoy', /subaPrecio\(/.test(gr) && /subaPrecio\(/.test(grf) && /'Subas de precio'/.test(gh) && /'data-grupo': 'subas'/.test(gh));
@@ -263,8 +265,13 @@ check('deploy.yml publica stock/ y versiona su SW', /cp -r stock\/\. site\/stock
   // ---- Compras → Armar: Por producto (hoja de armado) e impresión A4 horizontal ----
   const pp = read('js/g-por-producto.js'), ci = read('js/compras-impresion.js'), gPed = read('js/g-pedidos.js');
   check('armar: ruta #/por-producto en Compras de gerencia y en el SW', /'por-producto': \(\) => import\('\.\/g-por-producto\.js'\)/.test(m4) && /incluye: \['compras', 'por-producto'/.test(m4) && sw.includes('./js/g-por-producto.js') && sw.includes('./js/compras-impresion.js'));
-  check('armar: Por producto lee los mismos pedidos vivos (para aprobar y aprobados), sin escribir ni mostrar precios', /ordenesPorEstado\(VIVAS\)/.test(pp) && /export const VIVAS = \['borrador', 'aprobada'\]/.test(ci) && !/actualizarItem|actualizarOrden|borrarItem|marcarExcluidos|fmtMoney|G\.precios|'precios'/.test(pp) && !/fmtMoney|G\.precios/.test(ci));
+  check('armar: Por producto lee solo lo aprobado (paso 2), sin escribir ni mostrar precios', /ordenesPorEstado\(APROBADAS\)/.test(pp) && /const APROBADAS = \['aprobada'\]/.test(pp) && /export const VIVAS = \['borrador', 'aprobada'\]/.test(ci) && !/actualizarItem|actualizarOrden|borrarItem|marcarExcluidos|fmtMoney|G\.precios|'precios'/.test(pp) && !/fmtMoney|G\.precios/.test(ci));
   check('armar: Por proveedor imprime con la orden de compra nueva (encabezado, responsable para firmar, entrega y facturación)', /ordenProveedor\(prov, os\)/.test(gPed) && !/function hojaImpresion/.test(gPed) && /\['Aprobó', ''\]/.test(ci) && /\['Responsable del armado', ''\]/.test(ci) && /cargado_por_nombre/.test(ci) && /Entrega y facturación/.test(ci));
+  check('Compras paso 1 por local (Aprobar <Local>) y paso 2 solo lo aprobado; Borrar todos los pedidos pasó a Ajustes', /function vistaAprobar\(/.test(gPed) && /'aprobar-local'/.test(gPed) && /No pidieron esta semana/.test(gPed)
+    && !/pp-falta-aprobar|Aprobar cantidades|vistaColumnas|zonaPruebas/.test(gPed) && /const aprobadas = \(\) => ordenes\.filter\(o => o\.estado === 'aprobada' && o\.proveedor_id/.test(gPed)
+    && /x\.estado === o\.estado/.test(gPed) && /borrarTodosLosPedidos/.test(read('js/g-ajustes.js')) && /zonaPruebas\(\)/.test(read('js/g-ajustes.js')));
+  check('encargado · Pedidos: "Hacer pedido" → #/pedir-prov, Por llegar / Pedidos de esta semana, sin "Pedir de la lista completa" en Más', /'Hacer pedido'/.test(read('js/pedir.js')) && /href: '#\/pedir-prov', 'data-accion': 'hacer-pedido'/.test(read('js/pedir.js'))
+    && /'Por llegar'/.test(read('js/pedir.js')) && /'Pedidos de esta semana'/.test(read('js/pedir.js')) && !/Pedir de la lista completa/.test(m4));
   check('impresión: @page A4 horizontal con "Página N de M" (counter(page) y counter(pages))', /@page \{ size: A4 landscape;/.test(css) && /@bottom-center \{ content: "Página " counter\(page\) " de " counter\(pages\)/.test(css));
   check('impresión: encabezado dentro del thead (se repite), thead repetido, filas enteras, grupo pegado a su fila y un documento por hoja', /h\('thead', \{\},\s*h\('tr', \{ class: 'pr-run' \}/.test(ci) && /\.pr-tabla thead \{ display: table-header-group; \}/.test(css) && /\.pr-tabla tr \{ break-inside: avoid; \}/.test(css) && /tr\.pr-grupo \{ break-inside: avoid; break-after: avoid;/.test(css) && /\.pr-prov \+ \.pr-prov \{ break-before: page; \}/.test(css));
 
