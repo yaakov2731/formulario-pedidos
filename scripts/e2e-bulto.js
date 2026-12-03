@@ -2,7 +2,7 @@
 // Prueba de punta a punta de insumos por bulto (manual, no corre en CI). Servidor estático y API de Supabase mockeada.
 // Gerencia (PC): Catálogo → Papas en bolsa pasa de "paquete" a "bolsa de 5 kg, se mide en kg" convirtiendo lo cargado
 // (2 paquetes → 10 kg); Recetas → Papas Fritas Provenzal lleva 200 g de papas (se guarda 0,2 kg); insumo nuevo comprado
-// por bolsa; Stock muestra kg y bolsas. Encargado (iPhone): Pedir muestra "bolsa de 5 kg" y lo que queda en bolsas y kg.
+// por bolsa; Stock muestra kg y bolsas. Encargado (iPhone): Pedir pide en bolsas ("1 bolsa" en la caja).
 // Uso: node scripts/e2e-bulto.js [carpeta-de-capturas]
 const http = require('node:http');
 const fs = require('node:fs');
@@ -208,7 +208,9 @@ const hojaShot = async (p, n) => { const d = p.locator('dialog[open]').last(); a
   await e.waitForTimeout(400);
   const fila = e.locator(`.prod[data-id="${P.papas.id}"]`);
   const fTxt = await fila.innerText();
-  ok(/bolsa de 5 kg/.test(fTxt) && /Quedan\s+9,6 kg \(1 bolsa \+ 4,6 kg\)/.test(fTxt), 'Pedir: "bolsa de 5 kg" y "Quedan 9,6 kg (1 bolsa + 4,6 kg)" · ' + fTxt.replace(/\n/g, ' / '));
+  ok(/^(Quedan 9,6 kg|Sin conteo)/.test((await fila.locator('.prod-m').innerText()).trim()), 'Pedir: abajo del nombre "Quedan 9,6 kg" (o "Sin conteo" sin historial) · ' + fTxt.replace(/\n/g, ' / '));
+  await fila.locator('.step-btn').last().click();
+  ok((await fila.locator('.step-u').innerText()) === 'bolsa' && await fila.locator('.step-val').inputValue() === '1', 'Pedir: se pide en bolsas, con la unidad en la caja ("1 bolsa")');
   await shot(e, '05-pedir-bolsa-m');
   await cE.close();
 

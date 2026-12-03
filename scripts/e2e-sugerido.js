@@ -193,13 +193,16 @@ const valor = (p, id) => p.locator(`.prod[data-id="${id}"] .step-val`).inputValu
       ok(await valor(p, 'chorizo') === '10', 'con historial: chorizo viene cargado con Pedir 10 (4,31 kg por día abierto × 3 − 3)');
       ok(await valor(p, 'cerveza') === '1', 'con pedido sin recibir: cerveza Pedir 1 caja (19,4 − 12 − 1 caja × 6 = 1,4 latas, al bulto)');
       ok(await valor(p, 'nalga') === '6', 'hoja: nalga Pedir 6 (4 kg por día abierto × 3 − 6 del último cierre)');
-      ok(/urgente/.test(await p.locator('.prod[data-id="chorizo"]').innerText()) && /semana/.test(await p.locator('.prod[data-id="nalga"]').innerText()), 'pastillas: chorizo urgente (no alcanza para abrir), nalga semana');
-      ok(await valor(p, 'papas') === '0' && await valor(p, 'agua') === '0', 'lo que alcanza queda en 0');
-      ok(await valor(p, 'nuevo') === '' && /Sin historial todavía/.test(await p.locator('.prod[data-id="nuevo"]').innerText()), 'sin historial: campo vacío y "Sin historial todavía"');
-      ok(await p.locator('.prod[data-id="chorizo"] .sin-hist').count() === 0, 'con historial no dice "Sin historial"');
+      ok(/Queda poco/.test(await p.locator('.prod[data-id="chorizo"]').innerText()) && /Quedan /.test(await p.locator('.prod[data-id="nalga"]').innerText()), 'chorizo "Queda poco" (no alcanza para abrir), nalga "Quedan N"');
+      ok(/Sugerido 10/.test(await p.locator('.prod[data-id="chorizo"]').innerText()), 'chorizo dice "Sugerido 10"');
+      ok(await p.locator('.prod[data-id="papas"], .prod[data-id="agua"], .prod[data-id="nuevo"]').count() === 0, 'Sugerido no muestra lo que alcanza ni lo sin historial');
+      ok(/Revisar pedido · 3 productos/.test(await p.locator('.pill').innerText()), 'barra: Revisar pedido · 3 productos (lo sugerido)');
+      await p.locator('.seg-pedir .seg-b[data-modo="todo"]').click(); await p.waitForSelector('.prod[data-id="papas"]');
+      ok(await valor(p, 'papas') === '' && await valor(p, 'agua') === '' && await p.locator('.prod[data-id="papas"] .step-val').getAttribute('placeholder') === '—', 'Todo el catálogo: lo que alcanza queda en "—"');
+      ok(await valor(p, 'nuevo') === '' && /Sin conteo/.test(await p.locator('.prod[data-id="nuevo"]').innerText()), 'sin historial: campo vacío y "Sin conteo"');
+      ok(await p.locator('.prod[data-id="chorizo"] .sin-hist').count() === 0, 'con historial no dice "Sin conteo"');
       const grupos = await p.locator('.pv-t').evaluateAll(xs => xs.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
-      ok(grupos.join(' | ').toLowerCase() === 'Barcena Cierra el miércoles | Distribuidora Florida Cierra el miércoles | Martín De Ridder Cierra el miércoles 12 h | Sin proveedor'.toLowerCase(), 'agrupado por proveedor, con el corte a la derecha · ' + grupos.join(' | '));
-      ok(/Confirmar pedido · 3 ítems/.test(await p.locator('.pill').innerText()), 'botón grande: Confirmar pedido · 3 ítems (lo sugerido)');
+      ok(grupos.join(' | ').toLowerCase() === 'Barcena · cierra mié | Distribuidora Florida · cierra mié | Martín De Ridder · cierra mié 12 h | Otros (gerencia elige proveedor)'.toLowerCase(), 'agrupado por proveedor, con el corte · ' + grupos.join(' | '));
       const txt = await p.locator('#view').innerText();
       ok(!/\$|precio|costo|m[ií]nimo|\bpar\b|consumo|promedio/i.test(txt), 'encargado: sin precios, mínimo, par ni cálculos a la vista');
       ok(await p.locator('#mis-pedidos').count() === 0, 'Mis pedidos ya no va abajo de Pedir (tiene su pestaña)');
@@ -212,8 +215,8 @@ const valor = (p, id) => p.locator(`.prod[data-id="${id}"] .step-val`).inputValu
       await p.locator('.prod[data-id="chorizo"] .step-val').fill('15'); await p.locator('.prod[data-id="chorizo"] .step-val').press('Tab');
       await p.locator('.prod[data-id="nalga"] .step-val').fill('0'); await p.locator('.prod[data-id="nalga"] .step-val').press('Tab');
       await p.reload(); await conSugerido(p);
-      ok(await valor(p, 'chorizo') === '15' && await valor(p, 'nalga') === '0' && await valor(p, 'cerveza') === '1', 'lo corregido queda guardado (15 y 0) y lo demás sigue sugerido');
-      ok(/Confirmar pedido · 2 ítems/.test(await p.locator('.pill').innerText()), 'el botón cuenta lo corregido · ' + await p.locator('.pill').innerText());
+      ok(await valor(p, 'chorizo') === '15' && await valor(p, 'nalga') === '' && await valor(p, 'cerveza') === '1', 'lo corregido queda guardado (15 y "—") y lo demás sigue sugerido');
+      ok(/Revisar pedido · 2 productos/.test(await p.locator('.pill').innerText()), 'el botón cuenta lo corregido · ' + await p.locator('.pill').innerText());
       // Mis pedidos: pestaña propia.
       await p.goto(BASE + '#/mis-pedidos'); await p.waitForSelector('#mis-pedidos .ped');
       await p.waitForTimeout(300);
@@ -225,7 +228,7 @@ const valor = (p, id) => p.locator(`.prod[data-id="${id}"] .step-val`).inputValu
       // Confirmar y enviar: viajan las cantidades sugeridas y corregidas; después lo enviado no se vuelve a sugerir.
       await p.goto(BASE + '#/pedir'); await conSugerido(p).catch(() => {});
       await p.locator('.pill').click(); await p.waitForSelector('.grupo-prov');
-      await p.getByRole('button', { name: 'Enviar pedido' }).click();
+      await p.getByRole('button', { name: 'Mandar pedido' }).click();
       await p.waitForSelector('#mis-pedidos .ped');
       const items = db.posts.filter(x => x.t === 'orden_items').flatMap(x => x.b);
       const de = (id) => (items.find(i => i.producto_id === id) || {}).cantidad_pedida;
@@ -233,12 +236,13 @@ const valor = (p, id) => p.locator(`.prod[data-id="${id}"] .step-val`).inputValu
       ok(db.posts.filter(x => x.t === 'ordenes_compra').every(x => x.b.estado === 'borrador'), 'órdenes en borrador');
       await p.waitForTimeout(400);
       ok(await p.locator('#mis-pedidos .ped').count() === 4 && await p.locator('.mis-semana .ped').count() === 2, 'Pedidos suma los 2 enviados en "Pedidos de esta semana"');
-      await p.goto(BASE + '#/pedir'); await p.waitForSelector('.prod[data-id="chorizo"]');
-      ok(await valor(p, 'chorizo') === '0' && await valor(p, 'cerveza') === '0', 'lo recién enviado pasa a "sin recibir" y el sugerido queda en 0');
+      await p.goto(BASE + '#/pedir'); await p.waitForSelector('.seg-pedir'); await p.locator('.seg-pedir .seg-b[data-modo="todo"]').click(); await p.waitForSelector('.prod[data-id="chorizo"]');
+      ok(await valor(p, 'chorizo') === '' && await valor(p, 'cerveza') === '', 'lo recién enviado pasa a "sin recibir" y el sugerido queda en 0');
       ok(db.log.filter(l => l.rol === 'encargado').every(l => !/precio|ventas|receta|factura/.test(l.t)), 'el encargado no consulta precios, ventas, recetas ni facturas');
     } else {
       ok(await sinDesborde(p), '1366: sin desbordes ni texto cortado');
       await shot(p, 'pedir-sugerido-1366');
+      await p.locator('.seg-pedir .seg-b[data-modo="todo"]').click();
       await p.locator('.prod[data-id="nuevo"]').scrollIntoViewIfNeeded();
       await shot(p, 'pedir-sin-historial-1366');
       await p.goto(BASE + '#/mis-pedidos'); await p.waitForSelector('#mis-pedidos .ped'); await p.waitForTimeout(300);
@@ -256,7 +260,10 @@ const valor = (p, id) => p.locator(`.prod[data-id="${id}"] .step-val`).inputValu
     const chip = p.locator('.cargar-local button', { hasText: 'Umo Grill' });
     if (await chip.count()) await chip.first().click();
     await conSugerido(p);
-    ok(await valor(p, 'chorizo') === '10' && await valor(p, 'nuevo') === '', 'gerencia: Cargar pedido para Umo trae el sugerido (y vacío sin historial)');
+    ok(await valor(p, 'chorizo') === '10', 'gerencia: Cargar pedido para Umo trae el sugerido');
+    if (await p.locator('dialog.sheet[open]').count()) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
+    await p.locator('.seg-pedir .seg-b[data-modo="todo"]').click(); await p.waitForSelector('.prod[data-id="nuevo"]');
+    ok(await valor(p, 'nuevo') === '', 'gerencia: sin historial queda vacío ("—")');
     ok(await p.locator('#mis-pedidos').count() === 0, 'gerencia: sin sección Mis pedidos (tiene Compras)');
     await shot(p, 'cargar-gerencia-1366');
     await c.close();

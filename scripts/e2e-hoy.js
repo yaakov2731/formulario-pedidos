@@ -167,7 +167,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
       const txt = await texto(p, '[data-tarea]');
       ok(/^Pedir para la semana Por proveedor · cierra el miércoles/.test(txt[0]) && /^Llegó mercadería Barcena llega hoy · marcá lo que vino/.test(txt[1]) && /^Cerrar el día/.test(txt[2]), 'encargado: textos de las tareas · ' + txt.join(' / '));
       ok(await p.locator('[data-principal]').getAttribute('data-principal') === 'cerrar' && /is-main/.test(await p.locator('[data-principal]').getAttribute('class')) && await p.locator('[data-principal]').getAttribute('href') === '#/cierre', 'encargado: botón grande con la primera tarea del momento actual (Cerrar el día → #/cierre)');
-      ok(await p.locator('[data-tarea="cerrar"]').getAttribute('href') === '#/cierre' && await p.locator('[data-tarea="pedir"]').getAttribute('href') === '#/pedir-prov', 'encargado: Cerrar → #/cierre, Pedir → #/pedir-prov');
+      ok(await p.locator('[data-tarea="cerrar"]').getAttribute('href') === '#/cierre' && await p.locator('[data-tarea="pedir"]').getAttribute('href') === '#/pedir', 'encargado: Cerrar → #/cierre, Pedir → #/pedir');
       ok(/^Abrir el local 10:05 · 1 de \d+/i.test((await texto(p, '[data-hecho]')).join(' ')) && await p.locator('.ct-i.is-hecho .ct-tilde svg').count() === 1, 'encargado: lo hecho queda tildado en su caja, con la hora y n de n · ' + (await texto(p, '[data-hecho]')).join(' '));
       ok((await texto(p, '[data-acceso]')).map(t => t.split(' ')[0]).join('|').toLowerCase() === 'elaborados|notas', 'encargado: Servicio con accesos a Elaborados y Notas');
       ok(!/\$|precio|costo|m[ií]nimo|\bpar\b|merma/i.test(await p.locator('#view').innerText()), 'encargado: sin plata, mínimo, par ni merma');

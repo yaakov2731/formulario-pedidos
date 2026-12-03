@@ -127,7 +127,7 @@ const LUNES_MADRUGADA = new Date('2026-11-23T01:30:00-03:00');
       ok(!dif.length, 'Pedir viene con las mismas cantidades del resultado' + (dif.length ? ' · ' + dif.join(' | ') : ''));
       ok(/Armado con el cierre/.test(await p.locator('#view').innerText()), 'Pedir avisa que viene armado con el cierre');
       ok(!/\$|precio|costo/i.test(await p.locator('#view').innerText()), 'Pedir sin plata');
-      ok(await p.locator('.prod[data-id="coca"] .cd-pill.p-rojo').count() === 1, 'Coca marcada urgente en Pedir');
+      ok(await p.locator('.prod[data-id="coca"] .quedan.is-poco').count() === 1, 'Coca marcada "Queda poco" en Pedir');
     }
     await shot(p, `04-pedir-precargado-${n}`);
     await c.close();

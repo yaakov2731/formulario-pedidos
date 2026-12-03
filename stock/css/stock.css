@@ -665,8 +665,6 @@ a.tb-card:hover { border-color: var(--text-2); }
 .busca .input-search::-webkit-search-cancel-button { display: none; }
 .busca-x { position: absolute; right: 4px; width: var(--tap); height: var(--tap); display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--fill); color: var(--text); }
 .busca-n { position: absolute; right: 54px; font-size: 13px; color: var(--text-2); pointer-events: none; }
-.chip-mio { color: var(--accent-text); }
-.chip-mio.is-on { background: var(--ink); border-color: transparent; color: var(--ink-text); }
 .borrador { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; padding: 6px 6px 6px 12px; border-radius: 12px; background: var(--ok-soft, var(--fill)); color: var(--ok-ink, var(--text)); font-size: 14px; }
 .borrador[hidden] { display: none; }
 .borrador > span { flex: 1; }
@@ -1985,14 +1983,6 @@ body { letter-spacing: -0.003em; }
 .gd-volver-guiada { margin: 0 0 12px; }
 
 /* ---------- Pedir por proveedor ---------- */
-.pp-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.pp-row:last-child { border-bottom: 0; }
-.pp-row-t { min-width: 0; }
-.pp-row-t b { display: block; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
-.pp-row-t small { display: block; font-size: 13px; color: var(--text-2); }
-.pp-caja { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 2px 14px; }
-.pp-buscar { display: inline-flex; margin: 14px 0 0; color: var(--text); font-weight: 600; }
-.pp-mandar { margin-top: 16px; }
 
 /* ---------- Gerencia · Decidir ---------- */
 .dec-lista { display: grid; gap: 10px; }
@@ -2347,3 +2337,52 @@ a.ct-a:hover, button.ct-a:hover { background: var(--fill); }
 .stepper.is-on .step-btn:last-child { background: var(--ink); border-color: var(--ink); color: var(--ink-text); }
 .lc-total { background: var(--ink); color: var(--ink-text); border-radius: 6px; }
 .titulo, .tituloGrande, h1 { letter-spacing: -0.015em; }
+
+
+/* =====================================================================================================================
+   Hacer pedido (#/pedir) y Revisar (2026-12-03): una sola pantalla, filas de dos líneas (nombre entero en una línea;
+   abajo "Quedan 1 kg · Sugerido 3") y un control compacto de 40 px [−] [3 kg] [+]. "—" en gris es nada; con cantidad,
+   borde izquierdo rojo y número en negrita. La barra "Revisar pedido" no tapa la última fila.
+   ===================================================================================================================== */
+.aviso-linea { display: flex; align-items: center; gap: 6px; margin: -8px 0 6px; font-size: 14px; color: var(--text-2); min-width: 0; }
+.aviso-linea > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aviso-linea > svg { flex: none; }
+.aviso-linea.av-warn { color: var(--warn-ink); }
+.seg.seg-pedir { margin: 10px 0 0; }
+.seg-pedir .seg-b { min-height: 40px; font-size: 15px; }
+.lista.lista-pedir { padding-bottom: 24px; } /* .wrap ya deja lugar para la barra y las pestañas */
+.lista > .pv-t, .pv-t { justify-content: flex-start; align-items: baseline; gap: 6px; scroll-margin-top: 150px; font: 700 15px/1.3 var(--font); letter-spacing: 0; text-transform: none; color: var(--text); }
+.pv-t .pv-c { text-align: left; font: 500 12px/1.3 var(--font); letter-spacing: 0.02em; text-transform: none; color: var(--text-3); }
+.prod.prod-fila { gap: 2px 8px; padding: 8px 6px 8px 12px; min-height: 60px; }
+.prod-fila .prod-n { min-width: 0; font-size: 16px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.prod-fila .prod-m { min-width: 0; flex-wrap: nowrap; gap: 4px; white-space: nowrap; overflow: hidden; font-size: 13px; color: var(--text-2); }
+.prod-fila .prod-m > * { flex: none; }
+.prod-fila .quedan { color: var(--text-2); font-weight: 400; }
+.prod-fila .quedan b { color: var(--text); font: 600 13px var(--font); font-variant-numeric: tabular-nums; }
+.prod-fila .quedan.is-poco, .prod-fila .quedan.is-poco b { color: var(--bad-ink); font-weight: 600; }
+.prod-fila .prod-sug { color: var(--text-2); }
+.prod-fila .tag-aprox { flex: none; }
+.lista > .prod-fila.is-on, .prod.prod-fila.is-on { box-shadow: inset 3px 0 0 var(--accent), inset 0 0.5px 0 var(--sep); }
+.lista > .prod-fila.is-on:first-child, .lista > .pv-t + .prod-fila.is-on { box-shadow: inset 3px 0 0 var(--accent); }
+/* Control compacto: los dos botones iguales (gris), la unidad dentro de la caja. */
+.stepper.st-compacto { gap: 3px; flex: none; }
+.st-compacto .step-btn, .prod-fila .st-compacto .step-btn { width: 40px; height: 40px; border-radius: 10px; background: var(--fill); color: var(--text); border: 0; }
+.stepper.st-compacto.is-on .step-btn:last-child { background: var(--fill); color: var(--text); border-color: transparent; }
+.st-compacto .step-val, .prod-fila .st-compacto .step-val { width: 64px; height: 40px; padding: 0 4px; border-radius: 10px; font: 600 17px var(--font); font-variant-numeric: tabular-nums; text-align: center; color: var(--text); }
+.st-compacto .step-val::placeholder { color: var(--text-3); font-weight: 400; opacity: 1; }
+.st-compacto .step-caja { display: inline-flex; align-items: center; justify-content: center; gap: 3px; width: 80px; height: 40px; padding: 0 6px; border-radius: 10px; background: var(--fill); border: 1.5px solid transparent; cursor: text; overflow: hidden; }
+.st-compacto .step-caja:focus-within { border-color: var(--text); background: var(--surface); }
+.st-compacto .step-caja .step-val, .prod-fila .st-compacto .step-caja .step-val { width: auto; min-width: 1ch; max-width: 5ch; height: 36px; padding: 0; border: 0; background: none; text-align: right; field-sizing: content; }
+.st-compacto .step-u { flex: 0 1 auto; min-width: 0; font: 500 13px var(--font); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-compacto:not(.is-on) .step-u { display: none; }
+.st-compacto:not(.is-on) .step-caja .step-val { width: 100%; max-width: none; text-align: center; field-sizing: fixed; }
+.st-compacto.is-on .step-caja { background: var(--surface); border-color: var(--line); }
+.st-compacto.is-on .step-val { font-weight: 800; }
+/* Revisar: lista simple por proveedor, sin monospace ni cajas de entrega. */
+.rev-g { gap: 0; padding: 12px 0 4px; }
+.rev-g .gp-head { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 14px 8px; }
+.rev-g .gp-t { font-size: 18px; min-width: 0; overflow-wrap: anywhere; }
+.rev-g .gp-c { flex: none; font: 500 13px var(--font); color: var(--text-2); }
+.rev-g .gp-nota { margin: 0 14px 8px; }
+.rev-g > .prod.prod-fila { grid-template-areas: "n p"; border: 0; border-radius: 0; background: var(--surface); box-shadow: inset 0 0.5px 0 var(--sep); min-height: 56px; }
+.rev-g > .prod.prod-fila.is-on { background: var(--surface); border: 0; box-shadow: inset 0 0.5px 0 var(--sep); }

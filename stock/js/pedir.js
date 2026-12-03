@@ -1,13 +1,13 @@
-// Vista del encargado: Pedir (con el pedido sugerido cargado), Revisar pedido y, abajo de Pedir, Mis pedidos.
+// Vista del encargado: Hacer pedido (#/pedir, con el pedido sugerido cargado), Revisar pedido y la pestaña Pedidos.
 // El sugerido sale de reposicion.js (lo mismo que el resultado del cierre): uso por día abierto × días que abre la semana
-// − lo que quedó en el último cierre − lo pedido sin recibir, al bulto. Cada fila sugerida lleva "urgente" (no alcanza para
-// la próxima apertura) o "semana". Sin historial: el campo vacío y "Sin historial todavía", nunca un número inventado.
-import { mount, h, norm, fmtNum, groupBy, porTexto, porTandas, lsGet, lsSet, debounce, esCarta, avisoCierre, esFlorida, esMartin, fechaCorta, ESTADOS_LOCAL, esBulto, factorDe, textoStock, plural, jornadaISO, sumarDias } from './util.js';
+// − lo que quedó en el último cierre − lo pedido sin recibir, al bulto. Lo que no alcanza para la próxima apertura dice
+// "Queda poco" y va primero. Sin historial: el campo vacío y "Sin conteo", nunca un número inventado.
+import { mount, h, norm, fmtNum, groupBy, porTexto, porTandas, lsGet, lsSet, debounce, esCarta, avisoCierre, esFlorida, fechaCorta, ESTADOS_LOCAL, esBulto, plural, jornadaISO, sumarDias } from './util.js';
 import { swr, cargarCatalogo, cargarStock, cargarProveedoresBasico, cargarLocales, buscarServidor, misOrdenes, crearOrdenSolo, agregarItems, mensajeError, datosReposicion } from './api.js';
-import { icon, stepper, esqueleto, vacio, banner, toast, campo, tituloGrande, botonFijo, listaGrupo, filaLista } from './ui.js';
+import { icon, stepper, esqueleto, vacio, banner, toast, campo, tituloGrande, botonFijo } from './ui.js';
 import { entregaDe } from './sugerido.js';
 import { planLocal } from './reposicion.js';
-import { buscar, frecuencia, masUsados, anotarUso, textoUso } from './busqueda.js';
+import { buscar, frecuencia, masUsados, anotarUso } from './busqueda.js';
 
 const S = { lid: null, uid: null, local: null, prods: [], stock: new Map(), provs: new Map(), draft: {}, guardado: null, listo: false, offline: false,
   cons: new Map(), pend: new Map(), sug: new Map(), mis: null, misErr: null, rep: null, quedan: new Map(), plan: null };
@@ -87,7 +87,7 @@ async function cargar(ctx, alActualizar) {
     swr('provb', cargarProveedoresBasico, pon('prv', d => { S.provs = new Map(d.map(p => [p.id, p])); })),
     swr('locales', cargarLocales, pon('loc', d => { S.local = d.find(l => l.id === lid) || d[0] || null; }))
   ];
-  // El sugerido y Mis pedidos no frenan la pantalla: si fallan, Pedir anda igual (sin sugerido: "Sin historial todavía").
+  // El sugerido y Mis pedidos no frenan la pantalla: si fallan, Pedir anda igual (sin sugerido: "Sin conteo").
   const hoy = jornadaISO();
   swr('rep:' + lid, () => datosReposicion(lid, hoy), pon('sug', d => { if (d && d.hoy === hoy) { S.rep = d; S.cons = new Map(d.cons); S.pend = new Map(d.pend); } })).catch(() => {});
   // Los pedidos enviados alimentan también "Lo de siempre" y el orden del buscador (gerencia los usa sin la sección).
@@ -105,23 +105,32 @@ async function cargar(ctx, alActualizar) {
 }
 
 // ---------- render principal ----------
+// #/pedir es la única pantalla para pedir. #/pedir-prov y #/pedir-prov/<id> (accesos viejos) llevan a #/pedir; con <id>
+// baja hasta la sección de ese proveedor.
+let destinoProv = null;
 export async function render(root, ctx, id) {
+  if (id === 'pedir-prov') {
+    destinoProv = decodeURIComponent((location.hash.split('/')[2] || '').trim()) || null;
+    if (destinoProv) filtro.q = '';
+    location.replace('#/' + (ctx.rutaPedir || 'pedir'));
+    return () => {};
+  }
   let pinta;
   const act = rafOnce(() => pinta && pinta());
   if (S.lid !== ctx.perfil.local_id) { S.lid = null; }
-  // #/mis-pedidos (ruta vieja y destino después de enviar) abre Pedir con Mis pedidos a la vista.
+  // #/mis-pedidos (destino después de enviar) es la pestaña Pedidos del encargado.
   const opc = { aMis: id === 'mis-pedidos' && !ctx.gerencia };
-  // Desde "Armar el pedido con esto" (cierre) o "Armar orden" (Comprar): se abre con el pedido a la vista.
+  // Desde "Armar el pedido con esto" (cierre) o "Armar orden" (Comprar): se abre en Sugerido, con el pedido a la vista.
   let desde = null;
   try { desde = sessionStorage.getItem('stock:pedir-desde-cierre'); sessionStorage.removeItem('stock:pedir-desde-cierre'); } catch (_e) { /* nada */ }
-  if (desde && id !== 'revisar') { filtro.cat = MI_PEDIDO; filtro.q = ''; opc.armado = true; }
+  if (desde && id !== 'revisar') { filtro.modo = 'sug'; filtro.q = ''; opc.armado = true; }
   if (id === 'revisar') pinta = () => pintarRevisar(root, ctx);
-  else if (id === 'pedir-prov') pinta = () => pintarProveedores(root, ctx);
   else if (opc.aMis) pinta = () => pintarMis(root);
   else pinta = () => pintarPedir(root, ctx, opc);
   const p = cargar(ctx, () => { if (ctx.alive()) act(); });
   try { await p; } catch (e) { if (!S.prods.length) throw e; }
   recalcular(); // el cierre recién guardado (o lo que dejó Comprar) puede haber cambiado sin datos nuevos del servidor
+  opc.cargado = true; // recién ahora se puede bajar hasta un proveedor (main.js sube al principio al terminar render)
   if (ctx.alive()) pinta();
   return () => {};
 }
@@ -132,12 +141,30 @@ function cabecera(titulo, sub) {
   return tituloGrande(titulo, sub);
 }
 
+// Unidades: lo que queda se cuenta en la unidad de uso; lo que se pide, en la de compra (bultos si se compra por bulto).
+const uQueda = (p, n) => plural(p.unidad_uso || p.unidad_compra || 'unidad', n);
+const uPide = (p, n) => plural(esBulto(p) ? p.unidad_compra : (p.unidad_compra || p.unidad_uso || 'unidad'), n);
+const corta = (t) => (/^unidad(es)?$/i.test(t) ? 'u.' : t);
+const uCaja = (p, n) => corta(uPide(p, n || 2));
+const textoQueda = (p) => { const q = quedan(p); return `${fmtNum(q, 2) || '0'} ${corta(uQueda(p, q))}`; };
+// Proveedor de cada producto (sin proveedor cargado: "Otros", gerencia lo elige) y su corte corto ("cierra mié").
+const provDe = (p) => (p.proveedor_id && S.provs.has(p.proveedor_id) ? p.proveedor_id : SIN_PROV);
+const tituloProv = (k) => (k === SIN_PROV ? 'Otros (gerencia elige proveedor)' : ((S.provs.get(k) || {}).nombre || 'Proveedor'));
+const corteCorto = (k) => {
+  if (k === SIN_PROV) return '';
+  const c = entregaDe(tituloProv(k)).corte || '';
+  return (c.charAt(0).toLowerCase() + c.slice(1)).replace('el miércoles', 'mié');
+};
+// Urgentes (no alcanza para la próxima apertura) primero; después por nombre.
+const porUrgencia = (a, b) => (marca(b) === 'rojo') - (marca(a) === 'rojo') || porTexto(a.nombre, b.nombre);
+
 // ---------- Pedir ----------
-let filtro = { q: '', cat: 'todas' };
-const MI_PEDIDO = '__mio__';
-const FRECUENTES = '__frec__';
+// Una sola lista: arriba el buscador (busca en todo el catálogo) y dos vistas, "Sugerido" (lo que conviene pedir y lo que
+// ya está en el pedido) y "Todo el catálogo", agrupadas por proveedor como se mandan.
+let filtro = { q: '', modo: null }; // modo: 'sug' | 'todo' | null (elige solo: Sugerido si hay algo, si no Todo)
 let extraIds = null; // ids que devolvió la búsqueda del servidor
 let listaPrevia = null; // al repintar con datos frescos se mantiene lo que ya se veía
+const enSugerido = (p) => (S.sug.get(p.id) || 0) > 0 || cantidad(p) > 0;
 
 function pintarPedir(root, ctx, opc = {}) {
   const nombreLocal = S.local ? S.local.nombre : '';
@@ -146,27 +173,25 @@ function pintarPedir(root, ctx, opc = {}) {
   // Lo oculto (lo que casi no se pide, como el resto de la lista de un mayorista) solo aparece al buscar o si ya está en el pedido.
   const aLaVista = (p) => !p.oculto || cantidad(p) > 0;
   const nOcultos = activos.filter(p => p.oculto).length;
-  const cats = [...new Set(activos.filter(aLaVista).map(p => p.categoria || 'Sin categoría'))].sort(porTexto);
-
   const frec = frecuencia(S.lid, S.mis || []);
   const top = masUsados(activos, frec, 24);
-  const lista = h('div', { class: 'lista', id: 'lista-prod' });
-  const pill = botonFijo('', () => ctx.ir('revisar'), { clase: 'pill', hidden: true });
+  const lista = h('div', { class: 'lista lista-pedir', id: 'lista-prod' });
+  const pill = botonFijo('', () => ctx.ir('revisar'), { clase: 'pill' });
   const conSug = [...S.sug.values()].some(v => v > 0);
+  const haySug = activos.some(enSugerido);
+  const modo = () => filtro.modo || (haySug ? 'sug' : 'todo');
 
   const estado = h('div', { class: 'borrador', 'aria-live': 'polite' });
-  const chipMio = h('button', { class: 'chip chip-mio', type: 'button' });
   const actualizarPill = () => {
     const n = pedidoActual().length;
-    pill.hidden = n === 0;
-    pill.replaceChildren(icon('pedir', 20), h('span', { text: `Confirmar pedido · ${n} ${n === 1 ? 'ítem' : 'ítems'}` }));
-    chipMio.textContent = n ? `En mi pedido · ${n}` : 'En mi pedido';
+    pill.disabled = n === 0;
+    pill.replaceChildren(icon('pedir', 20), h('span', { text: n ? `Revisar pedido · ${n} ${n === 1 ? 'producto' : 'productos'}` : 'Revisar pedido · nada cargado' }));
     // El aviso de "guardado" aparece cuando el encargado tocó algo (lo sugerido no hace falta guardarlo).
     const tocados = Object.keys(S.draft).length;
     estado.hidden = !tocados || (n === 0 && !conSug);
     if (!estado.hidden) {
       const hora = S.guardado ? new Date(S.guardado).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '';
-      estado.replaceChildren(icon('check', 16), h('span', { text: n ? `Tu pedido de ${nombreLocal || 'este local'} está guardado${hora ? ' (' + hora + ')' : ''}. Seguí cuando quieras.` : 'Pedido vacío.' }),
+      estado.replaceChildren(icon('check', 16), h('span', { text: n ? `Guardado${hora ? ' ' + hora : ''}. Seguí cuando quieras.` : 'Pedido vacío.' }),
         conSug ? h('button', { class: 'btn btn-text', type: 'button', text: 'Volver al sugerido', on: { click: alSugerido } }) : null,
         n ? h('button', { class: 'btn btn-text', type: 'button', text: 'Vaciar', on: { click: vaciar } }) : null);
     }
@@ -176,7 +201,6 @@ function pintarPedir(root, ctx, opc = {}) {
     S.draft = {};
     for (const [id, v] of S.sug) if (v > 0) S.draft[id] = 0;
     guardarBorrador();
-    if (filtro.cat === MI_PEDIDO) filtro.cat = 'todas';
     pintarPedir(root, ctx);
   }
   function alSugerido() {
@@ -186,81 +210,68 @@ function pintarPedir(root, ctx, opc = {}) {
   }
 
   let aprox = null; // ids encontrados con algún error de tipeo
+  // Fila de dos líneas: el nombre y, abajo, cuánto queda y lo sugerido. A la derecha [−] [3 kg] [+]; "—" es nada.
   const fila = (p) => {
     const q = cantidad(p);
-    // Sin historial suficiente: campo vacío y el aviso; nunca un número inventado.
-    const vacioSinHist = sinHistorial(p) && !tocado(p);
-    const st = stepper({ value: q, label: `Pedir ${p.nombre}`, onChange: (v) => {
+    const sug = S.sug.get(p.id);
+    const st = stepper({ value: q, label: `Pedir ${p.nombre}`, unidad: (n) => uCaja(p, n), compacto: true, onChange: (v) => {
       S.draft[p.id] = v; guardarBorrador(); actualizarPill();
       if (v > 0) anotarUso(S.lid, p.id);
       row.classList.toggle('is-on', v > 0);
     } });
-    if (vacioSinHist) st.el.querySelector('input').value = '';
-    const row = h('article', { class: 'prod prod-fila' + (q > 0 ? ' is-on' : ''), 'data-id': p.id, 'data-sug': S.sug.has(p.id) ? String(S.sug.get(p.id)) : null },
-      h('h3', { class: 'prod-n', text: p.nombre }),
-      h('p', { class: 'prod-m' }, p.unidad_compra ? h('span', { class: 'prod-u', text: esBulto(p) ? `${p.unidad_compra} de ${fmtNum(factorDe(p), 3)} ${plural(p.unidad_uso, factorDe(p))}` : p.unidad_compra }) : null,
-        h('span', { class: 'quedan' }, 'Quedan ', h('b', { class: 'num', text: esBulto(p) ? textoStock(p, quedan(p)) : fmtNum(quedan(p), 2) || '0' })),
-        marca(p) ? h('span', { class: 'cd-pill p-' + marca(p), text: marca(p) === 'rojo' ? 'urgente' : 'semana' }) : null,
-        sinHistorial(p) ? h('span', { class: 'sin-hist', text: 'Sin historial todavía' }) : null,
-        frec.get(p.id) && frec.get(p.id).veces ? h('span', { class: 'prod-uso', text: textoUso(frec.get(p.id), p.unidad_compra ? plural(p.unidad_compra, frec.get(p.id).ultCant || 1) : '') }) : null,
+    const m = marca(p);
+    const queda = sinHistorial(p) ? h('span', { class: 'sin-hist', text: 'Sin conteo' })
+      : m === 'rojo' ? h('span', { class: 'quedan is-poco', title: 'Quedan ' + textoQueda(p) }, 'Queda poco')
+        : h('span', { class: 'quedan' }, 'Quedan ', h('b', { class: 'num', text: textoQueda(p) }));
+    const row = h('article', { class: 'prod prod-fila' + (q > 0 ? ' is-on' : ''), 'data-id': p.id, 'data-sug': S.sug.has(p.id) ? String(sug) : null },
+      h('h3', { class: 'prod-n', text: p.nombre, title: p.nombre }),
+      h('p', { class: 'prod-m' }, queda,
+        sug > 0 ? h('span', { class: 'prod-sug', text: '· Sugerido ' + fmtNum(sug, 3) }) : null,
         aprox && aprox.has(p.id) ? h('span', { class: 'tag-aprox', text: 'Parecido' }) : null),
-      h('div', { class: 'prod-p' }, h('span', { class: 'prod-pl', text: 'Pedir' }), st.el));
+      h('div', { class: 'prod-p' }, st.el));
     return row;
   };
 
   const pintarLista = (inicial = 0) => {
     const q = norm(filtro.q);
-    let vis = activos;
-    // Con una categoría elegida (ej.: Verdulería) la búsqueda queda dentro de esa categoría: "tomate" no trae "puré de tomate".
-    // Con "Todas" o "En mi pedido" se busca en todo el catálogo del local.
-    const enCat = filtro.cat !== 'todas' && filtro.cat !== MI_PEDIDO && filtro.cat !== FRECUENTES;
-    if (!q) vis = vis.filter(aLaVista);
-    if (filtro.cat === MI_PEDIDO && !q) vis = vis.filter(p => cantidad(p) > 0);
-    else if (filtro.cat === FRECUENTES && !q) vis = top;
-    else if (enCat) vis = vis.filter(p => (p.categoria || 'Sin categoría') === filtro.cat);
     aprox = null;
-    if (q) {
-      // Tolerante a errores ("chorzio", "muzarela", "cocacola") y con lo que más usa el local primero.
-      const res = buscar(vis, filtro.q, { frec });
-      aprox = new Set(res.filter(r => r.aprox).map(r => r.p.id));
-      const local = res.map(r => r.p);
-      const ids = new Set(local.map(p => p.id));
-      const extra = extraIds ? vis.filter(p => extraIds.has(p.id) && !ids.has(p.id)) : [];
-      vis = [...local, ...extra];
-    }
     if (!S.listo && !activos.length) { lista.replaceChildren(esqueleto(6)); return; }
-    cuenta.textContent = q ? (vis.length ? `${vis.length} ${vis.length === 1 ? 'producto' : 'productos'}${enCat ? ' en ' + filtro.cat : ''}` : '') : '';
-    if (!vis.length) {
-      if (filtro.cat === MI_PEDIDO && !q) { lista.replaceChildren(vacio('Tu pedido está vacío', 'Buscá un producto o elegí una categoría y sumá con +.')); return; }
-      if (filtro.cat === FRECUENTES && !q) { lista.replaceChildren(vacio('Todavía no hay historial', 'Cuando el local envíe pedidos, acá aparece lo que más se pide.')); return; }
-      if (q && enCat) {
-        lista.replaceChildren(vacio(`No hay "${filtro.q.trim()}" en ${filtro.cat}`, 'Probá con otra palabra o buscalo en todas las categorías.'),
-          h('p', { class: 'mas-buscar' }, h('button', { class: 'btn btn-text', type: 'button', text: 'Buscar en todas las categorías', on: { click: () => elegir('todas') } })));
-        return;
-      }
-      lista.replaceChildren(vacio(q ? 'No encontramos ese producto' : 'Sin productos', q ? 'Probá con otra palabra.' : 'Todavía no hay productos cargados para este local.')); return;
-    }
-    if (q || filtro.cat === FRECUENTES) {
-      // Ya viene ordenado: lo que mejor y entre parecidos lo que más pide el local.
-      const soloAprox = q && vis.length && vis.every(p => aprox.has(p.id));
-      const cab = soloAprox ? [() => h('p', { class: 'quisiste', text: `No hay "${filtro.q.trim()}" exacto. ¿Quisiste decir…?` })]
-        : filtro.cat === FRECUENTES && !q ? [() => h('p', { class: 'quisiste', text: `Lo que más pide ${nombreLocal || 'el local'}, de más a menos.` })] : [];
+    marcarModo();
+    if (q) {
+      // Busca en todo el catálogo, tolerante a errores ("chorzio", "muzarela", "cocacola"), con lo que más usa el local primero.
+      const res = buscar(activos, filtro.q, { frec });
+      aprox = new Set(res.filter(r => r.aprox).map(r => r.p.id));
+      const ids = new Set(res.map(r => r.p.id));
+      const extra = extraIds ? activos.filter(p => extraIds.has(p.id) && !ids.has(p.id)) : [];
+      const vis = [...res.map(r => r.p), ...extra];
+      cuenta.textContent = vis.length ? `${vis.length} ${vis.length === 1 ? 'producto' : 'productos'}` : '';
+      if (!vis.length) { lista.replaceChildren(vacio('No encontramos ese producto', 'Probá con otra palabra.')); return; }
+      const soloAprox = vis.every(p => aprox.has(p.id));
+      const cab = soloAprox ? [() => h('p', { class: 'quisiste', text: `No hay "${filtro.q.trim()}" exacto. ¿Quisiste decir…?` })] : [];
       porTandas(lista, [...cab, ...vis.map(p => () => fila(p))], 60, inicial); return;
     }
-    if (filtro.cat === MI_PEDIDO) {
-      porTandas(lista, vis.sort((a, b) => porTexto(a.nombre, b.nombre)).map(p => () => fila(p)), 60, inicial); return;
+    cuenta.textContent = '';
+    const enSug = modo() === 'sug';
+    const vis = activos.filter(enSug ? enSugerido : aLaVista);
+    if (!vis.length) {
+      if (enSug) {
+        lista.replaceChildren(vacio('Nada sugerido por ahora', 'Mirá todo el catálogo o buscá un producto.'),
+          h('p', { class: 'mas-buscar' }, h('button', { class: 'btn btn-text', type: 'button', text: 'Ver todo el catálogo', on: { click: () => elegirModo('todo') } })));
+        return;
+      }
+      lista.replaceChildren(vacio('Sin productos', 'Todavía no hay productos cargados para este local.')); return;
     }
-    // Agrupado por proveedor (como se manda el pedido), con el corte de cada uno a la derecha. Sin proveedor, al final.
-    const g = groupBy(vis, p => (p.proveedor_id && S.provs.has(p.proveedor_id)) ? p.proveedor_id : SIN_PROV);
-    const nombreDe = (k) => (k === SIN_PROV ? 'Sin proveedor' : S.provs.get(k).nombre);
+    // Agrupado por proveedor (como se manda el pedido), con su corte. Sin proveedor, al final.
+    const g = groupBy(vis, provDe);
     const frag = [];
-    for (const k of [...g.keys()].sort((a, b) => (a === SIN_PROV) - (b === SIN_PROV) || porTexto(nombreDe(a), nombreDe(b)))) {
-      const corte = k === SIN_PROV ? '' : entregaDe(nombreDe(k)).corte;
-      frag.push(() => h('h2', { class: 'cat-t pv-t', 'data-prov': nombreDe(k) }, h('span', { class: 'pv-n', text: nombreDe(k) }), corte ? h('span', { class: 'pv-c', text: corte }) : null),
-        ...g.get(k).sort((a, b) => porTexto(a.nombre, b.nombre)).map(p => () => fila(p)));
+    for (const k of [...g.keys()].sort((a, b) => (a === SIN_PROV) - (b === SIN_PROV) || porTexto(tituloProv(a), tituloProv(b)))) {
+      const corte = corteCorto(k);
+      frag.push(() => h('h2', { class: 'cat-t pv-t', 'data-prov': k === SIN_PROV ? 'Sin proveedor' : tituloProv(k), 'data-pid': k },
+        h('span', { class: 'pv-n', text: tituloProv(k) }), corte ? h('span', { class: 'pv-c', text: '· ' + corte }) : null),
+        ...g.get(k).sort(porUrgencia).map(p => () => fila(p)));
     }
-    if (nOcultos) frag.push(() => h('p', { class: 'mas-buscar' }, icon('buscar', 16), h('span', { text: `Hay ${nOcultos} productos más que se piden poco. Buscalos por nombre arriba.` })));
-    porTandas(lista, frag, 60, opc.aMis ? frag.length : inicial);
+    if (!enSug && nOcultos) frag.push(() => h('p', { class: 'mas-buscar' }, icon('buscar', 16), h('span', { text: `Hay ${nOcultos} productos más que se piden poco. Buscalos por nombre arriba.` })));
+    porTandas(lista, frag, 60, destinoProv ? frag.length : inicial);
   };
 
   const buscarRemoto = debounce(async (q) => {
@@ -272,11 +283,10 @@ function pintarPedir(root, ctx, opc = {}) {
     } catch (_e) { /* la búsqueda local alcanza */ }
   }, 300);
 
-  const ph = (c) => c !== 'todas' && c !== MI_PEDIDO && c !== FRECUENTES ? `Buscar en ${c}` : 'Buscar producto (ej.: queso, coca, servilleta)';
   const cuenta = h('span', { class: 'busca-n', 'aria-live': 'polite' });
   const limpiar = h('button', { class: 'busca-x', type: 'button', 'aria-label': 'Borrar búsqueda', hidden: !filtro.q, on: { click: () => { buscador.value = ''; alBuscar(''); buscador.focus(); } } }, icon('cerrar', 18));
   const alBuscar = (v) => { filtro.q = v; limpiar.hidden = !v; extraIds = null; pintarLista(); buscarRemoto(v); };
-  const buscador = h('input', { class: 'input input-search', type: 'search', id: 'buscar', placeholder: ph(filtro.cat), autocomplete: 'off', enterkeyhint: 'search', 'aria-label': 'Buscar producto', value: filtro.q,
+  const buscador = h('input', { class: 'input input-search', type: 'search', id: 'buscar', placeholder: 'Buscar producto (ej.: queso, coca, servilleta)', autocomplete: 'off', enterkeyhint: 'search', 'aria-label': 'Buscar producto', value: filtro.q,
     on: { input: (e) => alBuscar(e.target.value) } });
   const caja = h('div', { class: 'busca' }, icon('buscar', 20), buscador, limpiar, cuenta);
   // Al tocar el buscador vacío aparecen los atajos: lo que más pide el local, a un toque.
@@ -289,46 +299,61 @@ function pintarPedir(root, ctx, opc = {}) {
   buscador.addEventListener('input', verAtajos);
   buscador.addEventListener('blur', () => { atajos.hidden = true; });
 
-  const marcar = (c) => chips.querySelectorAll('.chip').forEach(b => { const on = b.dataset.cat === c; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-  // Al cambiar de categoría se mantiene lo que se está buscando, ahora dentro de la categoría nueva.
-  const elegir = (c) => { filtro.cat = c; buscador.placeholder = ph(c); marcar(c); pintarLista(); };
-  chipMio.dataset.cat = MI_PEDIDO; chipMio.addEventListener('click', () => elegir(MI_PEDIDO));
-  if (filtro.cat === FRECUENTES && !top.length) filtro.cat = 'todas';
-  const chipFrec = top.length ? h('button', { class: 'chip chip-frec', type: 'button', 'data-cat': FRECUENTES, on: { click: () => elegir(FRECUENTES) } }, icon('estrella', 15), h('span', { text: 'Lo de siempre' })) : null;
-  const chips = h('div', { class: 'chips chips-scroll', role: 'group', 'aria-label': 'Categorías' }, chipFrec, chipMio,
-    ['todas', ...cats].map(c => h('button', { class: 'chip', type: 'button', 'data-cat': c, text: c === 'todas' ? 'Todas' : c, on: { click: () => elegir(c) } })));
-  marcar(filtro.cat);
+  // Sugerido · Todo el catálogo. Al elegir una vista se borra la búsqueda.
+  const seg = h('div', { class: 'seg seg-pedir', role: 'tablist', 'aria-label': 'Qué mostrar' },
+    [['sug', 'Sugerido'], ['todo', 'Todo el catálogo']].map(([id, t]) => h('button', { class: 'seg-b', type: 'button', role: 'tab', 'data-modo': id, text: t, on: { click: () => elegirModo(id) } })));
+  function marcarModo() {
+    const m = modo();
+    seg.querySelectorAll('.seg-b').forEach(b => { const on = !filtro.q && b.dataset.modo === m; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  }
+  function elegirModo(m) {
+    filtro.modo = m;
+    if (filtro.q) { buscador.value = ''; filtro.q = ''; limpiar.hidden = true; extraIds = null; }
+    pintarLista(); const sc = root.closest('.main'); if (sc) sc.scrollTop = 0;
+  }
 
   const previo = listaPrevia && listaPrevia.isConnected ? listaPrevia._n : 0;
   listaPrevia = lista;
-  const mis = null; // Mis pedidos tiene su pestaña (pintarMis)
+  const textoAviso = aviso.soloFlorida ? 'Pasó el miércoles: hoy solo se pide a Florida.' : aviso.tipo === 'ok' ? aviso.texto : 'Los pedidos se hacen hasta el miércoles.';
   mount(root,
-    cabecera('Pedir', nombreLocal),
+    cabecera('Hacer pedido', nombreLocal),
     S.offline ? banner('Sin conexión: mostrando lo último que guardamos.', 'warn') : null,
-    opc.armado ? h('p', { class: 'aviso-ok', text: S.cierreFecha ? 'Armado con el cierre. Cambiá lo que quieras y enviá.' : 'Armado con lo que queda. Cambiá lo que quieras y enviá.' }) : null,
-    aviso.tipo === 'ok' ? h('p', { class: 'aviso-ok', text: aviso.texto }) : banner(aviso.texto, aviso.tipo === 'warn' ? 'warn' : 'info'),
-    h('div', { class: 'toolbar toolbar-fija' }, caja, atajos, chips),
-    estado, lista, mis, pill);
+    opc.armado ? h('p', { class: 'aviso-ok', text: S.cierreFecha ? 'Armado con el cierre. Cambiá lo que quieras y mandalo.' : 'Armado con lo que queda. Cambiá lo que quieras y mandalo.' }) : null,
+    h('p', { class: 'aviso-linea av-' + (aviso.soloFlorida ? 'warn' : aviso.tipo), title: aviso.texto }, icon(aviso.soloFlorida ? 'alerta' : 'hoy', 16), h('span', { text: textoAviso })),
+    h('div', { class: 'toolbar toolbar-fija' }, caja, atajos, seg),
+    estado, lista, pill);
   pintarLista(previo); actualizarPill();
   // Se busca la sección al momento de scrollear: si otro repintado llega antes, la de este ya no está en la página.
-  if (opc.aMis && mis && S.mis) requestAnimationFrame(() => { const m = root.querySelector('#mis-pedidos'); if (m && opc.aMis) { opc.aMis = false; m.scrollIntoView({ block: 'start' }); } });
+  // Si en Sugerido ese proveedor no tiene nada (con el sugerido ya calculado), se pasa a Todo el catálogo.
+  if (destinoProv && opc.cargado && !filtro.q) {
+    const pid = destinoProv;
+    requestAnimationFrame(() => {
+      if (destinoProv !== pid || !root.isConnected) return;
+      const t = [...root.querySelectorAll('.pv-t')].find(x => x.dataset.pid === pid);
+      if (t) { destinoProv = null; t.scrollIntoView({ block: 'start' }); }
+      else if (S.rep && modo() === 'sug' && !filtro.modo) elegirModo('todo');
+    });
+  }
 }
 
 // ---------- Revisar ----------
+// Lista simple por proveedor: "Limones [− 3 kg +]". Sin plata ni cajas de entrega; solo el aviso de "Fuera de fecha".
 function gruposDePedido() {
   const g = groupBy(pedidoActual(), p => p.proveedor_id || SIN_PROV);
   const out = [];
   for (const [k, items] of g) {
     const prov = k === SIN_PROV ? null : S.provs.get(k);
-    out.push({ key: k, prov, nombre: k === SIN_PROV ? 'Sin proveedor' : (prov ? prov.nombre : 'Proveedor'), items: items.sort((a, b) => porTexto(a.nombre, b.nombre)) });
+    // nombre: interno (data-prov y orden); titulo: lo que se ve.
+    out.push({ key: k, prov, nombre: k === SIN_PROV ? 'Sin proveedor' : (prov ? prov.nombre : 'Proveedor'), titulo: tituloProv(k), items: items.sort((a, b) => porTexto(a.nombre, b.nombre)) });
   }
   return out.sort((a, b) => (a.key === SIN_PROV) - (b.key === SIN_PROV) || porTexto(a.nombre, b.nombre));
 }
 
-let enviado = { ordenes: {}, hechos: new Set() };
-// Manda el pedido de un proveedor: una orden en borrador (gerencia la aprueba) con sus productos. Si se corta a mitad,
-// el reintento reusa la orden ya creada. Lo enviado pasa a "pedido sin recibir" (el sugerido lo descuenta) y queda en 0
-// hasta la semana de pedido siguiente: si el encargado pidió menos de lo sugerido, la app no vuelve a insistir.
+// Órdenes ya creadas de un envío que se cortó a mitad: el reintento las reusa en vez de crear otra.
+let enviado = { ordenes: {} };
+// Manda el pedido de un proveedor: una orden en borrador (gerencia la aprueba) con sus productos. Lo enviado pasa a
+// "pedido sin recibir" (el sugerido lo descuenta) y queda en 0 hasta la semana de pedido siguiente: si el encargado pidió
+// menos de lo sugerido, la app no vuelve a insistir. Los ítems se insertan de una sola vez: si falla, no queda ninguno.
 async function enviarGrupo(g, nombre, nota = '') {
   let oid = enviado.ordenes[g.key];
   if (!oid) {
@@ -337,12 +362,13 @@ async function enviarGrupo(g, nombre, nota = '') {
   }
   await agregarItems(oid, g.items.map(p => ({ producto_id: p.id, cantidad: cantidad(p) })));
   g.items.forEach(p => { S.pend.set(p.id, (S.pend.get(p.id) || 0) + cantidad(p)); S.draft[p.id] = 0; });
-  enviado.hechos.add(g.key);
+  delete enviado.ordenes[g.key];
 }
-function pintarRevisar(root, ctx) {
+function pintarRevisar(root, ctx, errores = []) {
   const grupos = gruposDePedido();
   const aviso = avisoCierre();
   let nombre = lsGet('nombre') || ctx.perfil.nombre || '';
+  const pideNombre = !String(nombre).trim();
   let nota = '';
   const rPedir = '#/' + (ctx.rutaPedir || 'pedir');
   const volver = h('a', { class: 'volver', href: rPedir, text: '‹ Seguir pidiendo' });
@@ -350,137 +376,51 @@ function pintarRevisar(root, ctx) {
     mount(root, volver, cabecera('Revisar pedido'), vacio('No hay nada para pedir', 'Volvé y sumá productos.'), h('a', { class: 'btn btn-primary', href: rPedir, text: 'Ir a pedir' }));
     return;
   }
-  const err = h('div', { class: 'form-err', 'aria-live': 'polite' });
-  const btn = h('button', { class: 'btn btn-primary btn-block btn-lg', type: 'button', text: 'Enviar pedido' });
+  const err = h('div', { class: 'form-err', 'aria-live': 'polite' }, errores.map(t => banner(t, 'error')));
+  const btn = h('button', { class: 'btn btn-primary btn-block btn-lg', type: 'button', 'data-accion': 'mandar', text: errores.length ? 'Reintentar lo que falta' : 'Mandar pedido' });
+  const total = grupos.reduce((n, g) => n + g.items.length, 0);
 
   const cardGrupo = (g) => {
-    const notas = [];
-    if (g.key === SIN_PROV) notas.push(['warn', 'Estos productos no tienen proveedor: gerencia lo asigna antes de pedirlos.']);
-    else {
-      if (g.prov && g.prov.dias_entrega) notas.push(['info', 'Entrega: ' + g.prov.dias_entrega]);
-      if (g.prov && g.prov.corte) notas.push(['info', 'Corte: ' + g.prov.corte]);
-      if (g.prov && (g.prov.tiene_minimo || esMartin(g.nombre))) notas.push(['warn', 'Tiene pedido mínimo, gerencia lo revisa.']);
-      if (esMartin(g.nombre)) notas.push(['info', 'Corte: 12 h del día hábil anterior a la entrega.']);
-      if (aviso.soloFlorida && !esFlorida(g.nombre)) notas.push(['warn', 'Fuera de fecha: hoy solo se pide a Distribuidora Florida. Gerencia decide.']);
-    }
-    return h('section', { class: 'grupo-prov' + (g.key === SIN_PROV ? ' sin-prov' : '') , 'data-prov': g.nombre },
-      h('header', { class: 'gp-head' }, h('h2', { class: 'gp-t', text: g.nombre }), h('span', { class: 'gp-c', text: `${g.items.length} ${g.items.length === 1 ? 'ítem' : 'ítems'}` })),
-      notas.length ? h('ul', { class: 'gp-notas' }, notas.map(([t, x]) => h('li', { class: 'gp-nota gp-' + t, text: x }))) : null,
+    const fuera = g.key !== SIN_PROV && aviso.soloFlorida && !esFlorida(g.nombre);
+    return h('section', { class: 'grupo-prov rev-g' + (g.key === SIN_PROV ? ' sin-prov' : ''), 'data-prov': g.nombre },
+      h('header', { class: 'gp-head' }, h('h2', { class: 'gp-t', text: g.titulo }), h('span', { class: 'gp-c', text: `${g.items.length} ${g.items.length === 1 ? 'producto' : 'productos'}` })),
+      fuera ? h('p', { class: 'gp-nota gp-warn', text: 'Fuera de fecha: hoy solo se pide a Distribuidora Florida. Gerencia decide.' }) : null,
       g.items.map(p => {
-        const st = stepper({ value: cantidad(p), label: `Pedir ${p.nombre}`, onChange: (v) => { S.draft[p.id] = v; guardarBorrador(); if (v === 0) pintarRevisar(root, ctx); } });
-        return h('article', { class: 'prod prod-fila is-on prod-rev' },
-          h('h3', { class: 'prod-n', text: p.nombre }),
-          h('p', { class: 'prod-m' }, p.unidad_compra ? h('span', { class: 'prod-u', text: p.unidad_compra }) : null),
-          h('div', { class: 'prod-p' }, h('span', { class: 'prod-pl', text: 'Pedir' }), st.el));
+        const st = stepper({ value: cantidad(p), label: `Pedir ${p.nombre}`, unidad: (n) => uCaja(p, n), compacto: true,
+          onChange: (v) => { S.draft[p.id] = v; guardarBorrador(); if (v === 0) pintarRevisar(root, ctx); } });
+        return h('article', { class: 'prod prod-fila is-on prod-rev', 'data-id': p.id },
+          h('h3', { class: 'prod-n', text: p.nombre, title: p.nombre }),
+          h('div', { class: 'prod-p' }, st.el));
       }));
   };
 
-  const inpNombre = h('input', { class: 'input', type: 'text', id: 'rev-nombre', autocomplete: 'name', value: nombre, 'aria-label': 'Tu nombre', placeholder: 'Tu nombre', on: { input: (e) => { nombre = e.target.value; } } });
+  const inpNombre = pideNombre ? h('input', { class: 'input', type: 'text', id: 'rev-nombre', autocomplete: 'name', 'aria-label': 'Tu nombre', placeholder: 'Tu nombre', on: { input: (e) => { nombre = e.target.value; } } }) : null;
   const inpNota = h('textarea', { class: 'input', id: 'rev-nota', rows: 2, placeholder: 'Ej.: entregar antes de las 10', 'aria-label': 'Nota para gerencia', on: { input: (e) => { nota = e.target.value; } } });
 
   btn.addEventListener('click', async () => {
     err.replaceChildren();
-    if (!nombre.trim()) return err.replaceChildren(banner('Poné tu nombre para enviar.', 'error'));
-    const enviables = grupos;
-    btn.disabled = true; btn.textContent = 'Enviando…';
-    lsSet('nombre', nombre.trim());
-    let fallos = 0, ok = 0;
-    for (const g of enviables) {
-      if (enviado.hechos.has(g.key)) continue;
-      try { await enviarGrupo(g, nombre.trim(), nota.trim()); ok++; }
-      catch (e) { fallos++; err.append(banner(`${g.nombre}: ${mensajeError(e)}`, 'error')); }
-    }
-    recalcular(); guardarBorrador();
-    if (!fallos) {
-      enviado = { ordenes: {}, hechos: new Set() };
-      toast(ctx.gerencia ? `Pedido de ${S.local ? S.local.nombre : 'el local'} cargado: quedó en Pedidos para revisar.` : 'Pedido enviado. Gerencia lo revisa.', 'ok');
-      ctx.ir('mis-pedidos');
-    } else {
-      btn.disabled = false; btn.textContent = ok ? 'Reintentar lo que falta' : 'Enviar pedido';
-    }
-  });
-
-  mount(root, 
-    volver, cabecera('Revisar pedido', S.local ? S.local.nombre : ''),
-    aviso.tipo === 'warn' ? banner(aviso.texto, 'warn') : null,
-    ...grupos.map(cardGrupo),
-    h('div', { class: 'form form-rev' }, campo('Tu nombre', inpNombre), campo('Nota para gerencia (opcional)', inpNota)),
-    err, btn);
-}
-
-// ---------- Pedir por proveedor (#/pedir-prov y #/pedir-prov/<id>) ----------
-// Una pantalla por proveedor con lo sugerido (también lo que dio 0) y "Quedan N"; sin plata ni cantidades internas.
-// "Mandar pedido" crea la orden en borrador (enviarGrupo) y pasa al proveedor siguiente; al terminar, Mis pedidos.
-const mandados = new Set();
-const uQueda = (p, n) => plural(p.unidad_uso || p.unidad_compra || 'unidad', n);
-const uPide = (p, n) => plural(esBulto(p) ? p.unidad_compra : (p.unidad_compra || p.unidad_uso || 'unidad'), n);
-function productosDe(key) {
-  return S.prods.filter(p => p.activo !== false && !esCarta(p) && (p.proveedor_id || SIN_PROV) === key && (S.sug.has(p.id) || tocado(p)) && (!p.oculto || cantidad(p) > 0))
-    .sort((a, b) => (marca(b) === 'rojo') - (marca(a) === 'rojo') || porTexto(a.nombre, b.nombre));
-}
-function proveedoresConSugerido() {
-  const keys = [...new Set(S.prods.filter(p => p.activo !== false && !esCarta(p) && (S.sug.has(p.id) || tocado(p))).map(p => p.proveedor_id || SIN_PROV))];
-  return keys.map(k => {
-    const items = productosDe(k);
-    return { key: k, nombre: k === SIN_PROV ? 'Sin proveedor' : ((S.provs.get(k) || {}).nombre || 'Proveedor'), items, n: items.filter(p => cantidad(p) > 0).length };
-  }).filter(g => g.items.length).sort((a, b) => (a.key === SIN_PROV) - (b.key === SIN_PROV) || (b.n > 0) - (a.n > 0) || porTexto(a.nombre, b.nombre));
-}
-function pintarProveedores(root, ctx) {
-  const pid = decodeURIComponent((location.hash.split('/')[2] || '').trim());
-  const nombreLocal = S.local ? S.local.nombre : '';
-  const buscarOtro = h('a', { class: 'pp-buscar', href: '#/pedir', 'data-accion': 'buscar-otro' }, icon('buscar', 18), h('span', { text: ' Buscar otro producto' }));
-  const grupos = proveedoresConSugerido();
-  if (!pid) {
-    const filas = grupos.map(g => filaLista({ texto: g.nombre, sub: mandados.has(g.key) ? 'Pedido mandado' : g.n ? `${g.n} ${g.n === 1 ? 'producto sugerido' : 'productos sugeridos'}` : 'Nada sugerido esta vez',
-      href: '#/pedir-prov/' + encodeURIComponent(g.key), chevron: true, check: mandados.has(g.key), attrs: { 'data-prov': g.key } }));
-    mount(root, cabecera('Pedir', nombreLocal ? nombreLocal + ' · por proveedor' : 'Por proveedor'),
-      S.offline ? banner('Sin conexión: mostrando lo último que guardamos.', 'warn') : null,
-      S.listo && !grupos.length ? vacio('Sin historial todavía', 'Cuando haya cierres contados, acá aparece lo que conviene pedir. Mientras, buscá el producto.') : null,
-      grupos.length ? listaGrupo('Proveedores', filas) : (S.listo ? null : esqueleto(3)),
-      buscarOtro);
-    return;
-  }
-  const g = grupos.find(x => x.key === pid) || { key: pid, nombre: pid === SIN_PROV ? 'Sin proveedor' : ((S.provs.get(pid) || {}).nombre || 'Proveedor'), items: productosDe(pid) };
-  let nombre = lsGet('nombre') || '';
-  const volver = h('a', { class: 'volver', href: '#/pedir-prov', text: '‹ Proveedores' });
-  const btn = h('button', { class: 'btn btn-primary btn-block btn-lg pp-mandar', type: 'button', 'data-accion': 'mandar' });
-  const err = h('div', { class: 'form-err', 'aria-live': 'polite' });
-  const enPedido = () => g.items.filter(p => cantidad(p) > 0);
-  const contar = () => { const n = enPedido().length; btn.textContent = n ? `Mandar pedido (${n} ${n === 1 ? 'producto' : 'productos'})` : 'Nada para mandar'; btn.disabled = !n; };
-  const filas = g.items.map(p => {
-    const sinHist = sinHistorial(p) && !tocado(p);
-    const st = stepper({ value: cantidad(p), label: `Pedir ${p.nombre}`, onChange: (v) => { S.draft[p.id] = v; guardarBorrador(); if (v > 0) anotarUso(S.lid, p.id); contar(); } });
-    if (sinHist) st.el.querySelector('input').value = '';
-    const q = quedan(p);
-    return h('div', { class: 'pp-row', 'data-id': p.id },
-      h('div', { class: 'pp-row-t' }, h('b', { text: p.nombre }), h('small', { text: sinHist ? 'Sin historial todavía' : `Quedan ${fmtNum(q, 3) || '0'} ${uQueda(p, q)} · pedir en ${uPide(p, 2)}` })), st.el);
-  });
-  const inpNombre = nombre ? null : h('input', { class: 'input', type: 'text', id: 'pp-nombre', autocomplete: 'name', placeholder: 'Tu nombre', 'aria-label': 'Tu nombre', on: { input: (e) => { nombre = e.target.value; } } });
-  btn.addEventListener('click', async () => {
-    err.replaceChildren();
     if (!String(nombre).trim()) { err.replaceChildren(banner('Poné tu nombre para mandar el pedido.', 'error')); if (inpNombre) inpNombre.focus(); return; }
-    const items = enPedido();
-    if (!items.length) return;
     btn.disabled = true; btn.textContent = 'Mandando…';
     lsSet('nombre', String(nombre).trim());
-    try {
-      await enviarGrupo({ key: g.key, nombre: g.nombre, items }, String(nombre).trim());
-      delete enviado.ordenes[g.key]; enviado.hechos.delete(g.key);
-      mandados.add(g.key);
-      recalcular(); guardarBorrador();
-      toast(`Pedido a ${g.nombre} mandado. Gerencia lo revisa.`, 'ok');
-      const prox = proveedoresConSugerido().find(x => !mandados.has(x.key) && x.key !== SIN_PROV && x.n > 0);
-      if (prox) location.hash = '#/pedir-prov/' + encodeURIComponent(prox.key); else ctx.ir('mis-pedidos');
-    } catch (e) { err.append(banner(`${g.nombre}: ${mensajeError(e)}`, 'error')); btn.disabled = false; btn.textContent = 'Reintentar'; }
+    // Se recalcula desde el pedido: lo que ya se mandó quedó en 0 y lo que se sumó después de un corte entra igual.
+    const fallas = [];
+    for (const g of gruposDePedido()) {
+      try { await enviarGrupo(g, String(nombre).trim(), nota.trim()); }
+      catch (e) { fallas.push(`${g.titulo}: ${mensajeError(e)}`); }
+    }
+    recalcular(); guardarBorrador();
+    if (!fallas.length) {
+      enviado = { ordenes: {} };
+      toast(ctx.gerencia ? `Pedido de ${S.local ? S.local.nombre : 'el local'} cargado: quedó en Pedidos para revisar.` : 'Pedido mandado. Gerencia lo revisa.', 'ok');
+      ctx.ir('mis-pedidos');
+    } else pintarRevisar(root, ctx, fallas);
   });
-  const notas = [];
-  if (g.key === SIN_PROV) notas.push(banner('Estos productos no tienen proveedor: gerencia lo asigna antes de pedirlos.', 'warn'));
-  else if (S.provs.get(g.key) && S.provs.get(g.key).dias_entrega) notas.push(h('p', { class: 'aviso-ok', text: 'Entrega: ' + S.provs.get(g.key).dias_entrega }));
-  mount(root, volver, tituloGrande('Revisá y mandá', `Pedido · ${g.nombre}`), ...notas,
-    filas.length ? h('div', { class: 'pp-caja' }, filas) : vacio('Nada sugerido para este proveedor', 'Si hace falta algo, buscalo.'),
-    inpNombre ? h('div', { class: 'form form-rev' }, campo('Tu nombre', inpNombre)) : null,
-    err, btn, buscarOtro);
-  contar();
+
+  mount(root,
+    volver, cabecera('Revisar pedido', `${S.local ? S.local.nombre + ' · ' : ''}${total} ${total === 1 ? 'producto' : 'productos'}`),
+    ...grupos.map(cardGrupo),
+    h('div', { class: 'form form-rev' }, inpNombre ? campo('Tu nombre', inpNombre) : null, campo('Nota para gerencia (opcional)', inpNota)),
+    err, btn);
 }
 
 // ---------- Mis pedidos (pestaña propia del encargado) ----------
@@ -489,7 +429,7 @@ function pintarProveedores(root, ctx) {
 // gris, lo que llegó en los últimos 7 días. Sin montos de dinero.
 function pintarMis(root) {
   mount(root, cabecera('Pedidos', S.local ? S.local.nombre : ''), S.offline ? banner('Sin conexión: mostrando lo último que guardamos.', 'warn') : null,
-    h('a', { class: 'btn btn-primary btn-block btn-lg mis-hacer', href: '#/pedir-prov', 'data-accion': 'hacer-pedido', text: 'Hacer pedido' }),
+    h('a', { class: 'btn btn-primary btn-block btn-lg mis-hacer', href: '#/pedir', 'data-accion': 'hacer-pedido', text: 'Hacer pedido' }),
     seccionMis(true));
 }
 const MAX_MIS = 20;

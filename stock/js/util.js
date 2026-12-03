@@ -121,6 +121,7 @@ export function plural(u, n) {
   const t = String(u || '');
   if (!t || Number(n) === 1 || !/^[a-záéíóúñ]{3,}$/i.test(t) || baseU(t)) return t;
   if (/ón$/i.test(t)) return t.slice(0, -2) + 'ones';
+  if (/(pack|kit)$/i.test(t)) return t + 's'; // palabras prestadas: packs, kits
   return /[aeiou]$/i.test(t) ? t + 's' : t + 'es';
 }
 export const cantU = (n, u) => `${fmtNum(n, 2) || '0'}${u ? ' ' + plural(u, n) : ''}`;

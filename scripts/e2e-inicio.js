@@ -168,7 +168,7 @@ function datos() {
     ok(!(await p.evaluate(() => document.documentElement.dataset.modulo)), `encargado (${esquema}): sin módulos de color`);
     const tabs = await p.locator('.tabbar .tab span').allInnerTexts();
     ok(tabs.join(' · ').toLowerCase() === 'hoy · pedidos · más', `encargado: barra "Hoy · Pedidos · Más" · ${tabs.join(' · ')}`);
-    for (const r of ['hoy', 'mis-pedidos', 'apertura', 'cierre', 'pedir-prov', 'mas']) {
+    for (const r of ['hoy', 'mis-pedidos', 'apertura', 'cierre', 'pedir', 'mas']) {
       await p.evaluate((x) => { location.hash = '#/' + x; }, r);
       await p.waitForFunction((x) => location.hash.startsWith('#/' + x) && !document.querySelector('#view .skel, #view .esq'), r, { timeout: 15000 }).catch(() => {});
       await p.waitForTimeout(400);

@@ -452,23 +452,21 @@ const irSec = async (pg, id) => {
   ok(!/\$|precio|costo|m[ií]nimo|\bpar\b/i.test(await e.locator('#view').innerText()), 'Hoy del encargado sin plata, mínimo ni par');
   await shot(e, '02b-hoy-encargado-m');
   await e.locator('[data-tarea="pedir"]').click();
-  await e.waitForSelector('[data-accion="buscar-otro"]');
-  ok(await e.evaluate(() => location.hash) === '#/pedir-prov' && await e.locator('.volver-hoy').count() === 1, 'desde Hoy, la tarea lleva a Pedir por proveedor con "‹ Hoy" para volver');
-  ok(await e.locator('h1').first().textContent() === 'Pedir', 'la tarea lleva a "Pedir"');
-  // La lista completa de siempre sigue a un toque ("Buscar otro producto").
-  await e.locator('[data-accion="buscar-otro"]').click();
   await e.waitForSelector('.prod');
+  ok(await e.evaluate(() => location.hash) === '#/pedir' && await e.locator('.volver-hoy').count() === 1, 'desde Hoy, la tarea lleva a #/pedir con "‹ Hoy" para volver');
+  ok(await e.locator('h1').first().textContent() === 'Hacer pedido', 'la tarea lleva a "Hacer pedido"');
   ok((await e.locator('.vista-head .sub').innerText()).includes('Umo Grill'), 'muestra el local');
   ok(await e.locator('.prod').count() === 8, 'catálogo solo del local (8 productos, sin los de Trento)');
   // Fase 4: el sugerido sale de 4 semanas de salidas y hoja; acá solo hay movimientos de hoy, así que no hay historial:
-  // campo vacío y "Sin historial todavía" (nunca un número inventado ni la cantidad ideal).
+  // campo vacío y "Sin conteo" (nunca un número inventado ni la cantidad ideal). Sin sugerido arranca en Todo el catálogo.
   await e.waitForSelector('.prod[data-id="p-mozza"][data-sug]');
-  ok(await e.locator('.prod[data-id="p-chorizo"] .step-val').inputValue() === '' && /Sin historial todavía/.test(await e.locator('.prod[data-id="p-chorizo"]').innerText()), 'sin historial: Chorizo vacío y "Sin historial todavía"');
+  ok(await e.locator('.seg-pedir .seg-b.is-on').getAttribute('data-modo') === 'todo', 'sin nada sugerido ni cargado arranca en Todo el catálogo');
+  ok(await e.locator('.prod[data-id="p-chorizo"] .step-val').inputValue() === '' && /Sin conteo/.test(await e.locator('.prod[data-id="p-chorizo"]').innerText()), 'sin historial: Chorizo vacío y "Sin conteo"');
   ok(await e.locator('.prod[data-id="p-mozza"] .step-val').inputValue() === '', 'sin historial: Mozzarella vacío (no usa la cantidad ideal)');
   ok(!db.log.some(l => l.t === 'rpc/sugerido_pedido'), 'Pedir ya no pide el sugerido');
-  ok((await e.locator('.prod[data-id="p-chorizo"] .quedan').innerText()).replace(/\s+/g, ' ').includes('Quedan 3'), '"Quedan 3" visible');
+  ok(await e.locator('.prod[data-id="p-chorizo"] .step-val').getAttribute('placeholder') === '—', 'lo vacío se ve "—"');
   ok(await e.locator('.prod[data-id="p-bondiola"] .step-val').inputValue() === '', 'sin par ni historial: Pedir vacío');
-  ok(await e.locator('.pill').isHidden(), 'sin cantidades no hay píldora de Revisar');
+  ok(await e.locator('.pill').isDisabled() && /Revisar pedido/.test(await e.locator('.pill').innerText()), 'sin cantidades la barra "Revisar pedido" está deshabilitada');
   ok(await e.locator('.borrador').isHidden(), 'sin cantidades no hay aviso de pedido guardado');
   await shot(e, '03-pedir-m');
   // pantalla fija como app de iPhone: la ventana no se desplaza, scrollea sólo #scroller y la barra queda abajo
@@ -489,55 +487,47 @@ const irSec = async (pg, id) => {
   ok(fija.busca, 'iPhone: el buscador queda fijo arriba al scrollear');
   ok(fija.letra >= 16, `iPhone: campos con letra de 16 px o más (sin zoom al tocar) · mínimo ${fija.letra}`);
   ok(fija.ancho, 'iPhone: sin desplazamiento horizontal');
-  // buscador: fijo arriba; con una categoría elegida busca dentro de ella (#62) y ofrece buscar en todas
-  await e.locator('.chip', { hasText: 'Bebidas' }).click();
+  // buscador: fijo arriba; busca en todo el catálogo (no hay chips de categoría)
+  ok(await e.locator('.chip').count() === 0, 'sin chips de categoría');
   await e.locator('#buscar').fill('chor');
-  ok(await e.locator('.prod').count() === 0, 'con Bebidas elegida, "chor" no trae el chorizo (busca dentro de la categoría)');
-  await e.locator('.chip', { hasText: 'Carnes' }).click();
-  ok(await e.locator('.prod').count() === 1 && await e.locator('.prod[data-id="p-chorizo"]').count() === 1, 'buscador filtra al instante dentro de la categoría elegida');
+  ok(await e.locator('.prod').count() === 1 && await e.locator('.prod[data-id="p-chorizo"]').count() === 1, 'buscador filtra al instante en todo el catálogo');
   ok((await e.locator('.busca-n').innerText()).includes('1 producto'), 'buscador muestra cuántos encontró');
   await e.getByRole('button', { name: 'Más · Pedir Chorizo parrillero', exact: true }).click();
   await shot(e, '03b-pedir-buscar-m');
   await e.locator('.busca-x').click();
   ok(await e.locator('#buscar').inputValue() === '', 'la cruz borra la búsqueda');
-  await e.locator('.chip', { hasText: 'Todas' }).click();
   await e.evaluate(() => window.scrollTo(0, 2000));
   const topBusca = await e.locator('.toolbar-fija').evaluate(el => el.getBoundingClientRect().top);
   ok(Math.abs(topBusca) < 2, `el buscador queda fijo arriba al bajar (${topBusca})`);
   await e.evaluate(() => window.scrollTo(0, 0));
   await e.getByRole('button', { name: 'Más · Pedir Mozzarella en barra', exact: true }).click();
   // pedido guardado por local y encargado: sobrevive a recargar
-  ok((await e.locator('.borrador').innerText()).includes('Tu pedido de Umo Grill está guardado'), 'avisa que el pedido queda guardado');
+  ok((await e.locator('.borrador').innerText()).includes('Guardado'), 'avisa que el pedido queda guardado');
   const claves = await e.evaluate(() => Object.keys(localStorage).filter(k => k.includes('pedido:')));
   ok(claves.length === 1 && claves[0].includes(L1) && /pedido:[^:]+:.+/.test(claves[0]), 'el pedido se guarda por local y por encargado: ' + claves.join());
   await e.reload(); await e.waitForSelector('.prod');
-  ok(await e.locator('.prod[data-id="p-chorizo"] .step-val').inputValue() === '1' && (await e.locator('.pill').innerText()).includes('2 ítems'), 'al volver a entrar el pedido sigue ahí');
-  await e.locator('.chip-mio').click();
-  ok(await e.locator('.prod').count() === 2, '"En mi pedido" muestra solo lo que cargó');
+  ok(await e.locator('.prod[data-id="p-chorizo"] .step-val').inputValue() === '1' && (await e.locator('.pill').innerText()).includes('2 productos'), 'al volver a entrar el pedido sigue ahí');
+  ok(await e.locator('.seg-pedir .seg-b.is-on').getAttribute('data-modo') === 'sug' && await e.locator('.prod').count() === 2, 'con algo cargado arranca en Sugerido: muestra solo lo que cargó');
   await shot(e, '03c-pedir-guardado-m');
-  await e.locator('.chip', { hasText: 'Todas' }).click();
+  await e.locator('.seg-pedir .seg-b[data-modo="todo"]').click();
   // sumar 3 productos (+ uno sin proveedor)
   await e.getByRole('button', { name: 'Más · Pedir Cerveza rubia lata 473 ml', exact: true }).click();
   await e.getByRole('button', { name: 'Más · Pedir Cerveza rubia lata 473 ml', exact: true }).click();
   await e.getByRole('button', { name: 'Más · Pedir Gaseosa cola 1,5 l', exact: true }).click();
   await e.getByRole('button', { name: 'Más · Pedir Bondiola de cerdo', exact: true }).click();
   await e.getByRole('button', { name: 'Más · Pedir Servilletas de papel', exact: true }).click();
-  ok((await e.locator('.pill').innerText()).includes('6 ítems'), 'píldora suma a 6 ítems');
-  await e.locator('.chip', { hasText: 'Bebidas' }).click();
-  ok(await e.locator('.prod').count() === 3, 'filtro por categoría');
-  await e.locator('.chip', { hasText: 'Todas' }).click();
+  ok((await e.locator('.pill').innerText()).includes('6 productos'), 'la barra suma 6 productos');
   await e.locator('.pill').click();
   await e.waitForSelector('.grupo-prov');
   ok(await e.locator('h1').first().textContent() === 'Revisar pedido', 'Revisar pedido');
   ok(await e.locator('.grupo-prov').count() === 4, 'agrupa por proveedor (3 + Sin proveedor)');
-  ok(await e.locator('.grupo-prov[data-prov="Sin proveedor"]').count() === 1, 'grupo "Sin proveedor"');
+  ok(await e.locator('.grupo-prov[data-prov="Sin proveedor"]').count() === 1 && /Otros \(gerencia elige proveedor\)/.test(await e.locator('.grupo-prov[data-prov="Sin proveedor"]').innerText()), 'grupo "Otros (gerencia elige proveedor)"');
   const martin = await e.locator('.grupo-prov[data-prov="Martín De Ridder"]').innerText();
-  ok(/pedido mínimo, gerencia lo revisa/.test(martin) && !/100\.?000/.test(martin), 'Martín: aviso de mínimo sin mostrar el monto');
-  ok(/12 h del día hábil anterior/.test(martin), 'Martín: corte 12 h del día hábil anterior');
+  ok(!/m[ií]nimo|100\.?000|Corte|Entrega/.test(martin), 'Martín: sin cajas de mínimo, corte ni entrega');
   await e.locator('#rev-nota').fill('Entregar antes de las 10');
   await shot(e, '04-revisar-m', true);
   const antes = db.log.length;
-  await e.getByRole('button', { name: 'Enviar pedido' }).click();
+  await e.getByRole('button', { name: 'Mandar pedido' }).click();
   await e.waitForSelector('.ped');
   const posts = db.log.slice(antes).filter(l => l.m === 'POST' && (l.t === 'ordenes_compra' || l.t === 'orden_items'));
   const postOrd = posts.filter(l => l.t === 'ordenes_compra');
@@ -552,7 +542,7 @@ const irSec = async (pg, id) => {
   ok(db.log.filter(l => l.t === 'rpc/sugerido_pedido').every(l => l.rol !== null), 'sugerido_pedido solo con sesión');
   ok(await e.locator('.ped').count() === 4, 'Mis pedidos lista 4 pedidos');
   ok((await e.locator('.ped').first().innerText()).includes('Para aprobar'), 'estado "Para aprobar" (borrador, mismas palabras que gerencia)');
-  ok(await e.locator('.mis-hacer[href="#/pedir-prov"]').innerText() === 'Hacer pedido', 'Pedidos del encargado: botón "Hacer pedido"');
+  ok(await e.locator('.mis-hacer[href="#/pedir"]').innerText() === 'Hacer pedido', 'Pedidos del encargado: botón "Hacer pedido"');
   await e.locator('.ped-b').first().click();
   await shot(e, '05-mis-pedidos-m', true);
   ok(await e.locator('a[data-nav]').count() === 4 || await e.locator('.tab').count() >= 2, 'encargado solo tiene Pedir / Mis pedidos / Notas / Salir');
@@ -580,9 +570,9 @@ const irSec = async (pg, id) => {
   await d.locator('#in-pin').fill('1234');
   await d.locator('form button[type=submit]').click();
   await d.waitForSelector('.hoy-turno, .empty');
-  await d.evaluate(() => { location.hash = '#/pedir'; }); // la lista completa (Más → Pedir de la lista completa)
+  await d.evaluate(() => { location.hash = '#/pedir'; });
   await d.waitForSelector('.prod');
-  ok((await d.locator('.banner-warn').first().innerText()).includes('Distribuidora Florida'), 'jueves: aviso de cierre (solo Distribuidora Florida)');
+  ok(/solo se pide a Florida/.test(await d.locator('.aviso-linea.av-warn').innerText()), 'jueves: aviso de cierre en una línea (solo Florida)');
   await d.getByRole('button', { name: 'Más · Pedir Chorizo parrillero', exact: true }).click();
   await shot(d, '07-pedir-m-oscuro');
   await d.locator('.pill').click();
@@ -895,13 +885,13 @@ const irSec = async (pg, id) => {
   ok(await g.locator('.prod').count() === 3 && !(await g.locator('#view').innerText()).includes('$'), 'Cargar: catálogo del local elegido (Trento, 3 productos), sin precios');
   await g.getByRole('button', { name: 'Más · Pedir Café en grano', exact: true }).click();
   await g.getByRole('button', { name: 'Más · Pedir Café en grano', exact: true }).click();
-  ok(/Trento Café/.test(await g.locator('.vista-head .sub').first().innerText()) && /Tu pedido de Trento Café/.test(await g.locator('.borrador').innerText()), 'Cargar: el encabezado muestra el local elegido');
+  ok(/Trento Café/.test(await g.locator('.vista-head .sub').first().innerText()) && /Guardado/.test(await g.locator('.borrador').innerText()), 'Cargar: el encabezado muestra el local elegido');
   await shot(g, '10d-g-cargar-pc');
   await g.locator('.pill').click();
-  await g.waitForSelector('#rev-nombre');
+  await g.waitForSelector('[data-accion="mandar"]');
   ok(await g.locator('.side-link.is-active').innerText() === 'Compras', 'Cargar queda marcado dentro de Compras');
   const nOrd = db.ordenes.length;
-  await g.getByRole('button', { name: 'Enviar pedido' }).click();
+  await g.getByRole('button', { name: 'Mandar pedido' }).click();
   await g.waitForSelector('.ap-local');
   const nueva = db.ordenes.slice(nOrd);
   ok(nueva.length === 1 && nueva[0].local_id === L2 && nueva[0].proveedor_id === PV.barcena && nueva[0].estado === 'borrador' && nueva[0].cargado_por_nombre === 'Jacobo', 'Cargar: crea la orden del local elegido, en revisión, cargada por Jacobo ' + JSON.stringify(nueva[0]));

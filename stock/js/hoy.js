@@ -5,7 +5,7 @@
 //   (#/llego, si hay un pedido en camino que llega hoy o pedidos de días anteriores sin marcar); si nada toca, "Nada pendiente" y cuenta como hecha.
 //   Elaborados y Notas van como accesos dentro de Servicio (no se tildan). Cierre: cerrar el día (después de las 18 h).
 // Cada tarea lleva a su pantalla, con "‹ Hoy" para volver.
-// Locales que elaboran: Abrir → #/apertura y Cerrar → #/cierre (contar guiado, hoja.js); Pedir → #/pedir-prov.
+// Locales que elaboran: Abrir → #/apertura y Cerrar → #/cierre (contar guiado, hoja.js); Pedir → #/pedir.
 // Shopping (no elabora): Abrir / Cerrar depósito por sector (#/hoja, la hoja por sector de siempre) y Retiros.
 // Sin montos ni cantidades internas.
 import { mount, h, lsGet, lsSet, jornadaISO, hoyISO, sumarDias, fechaLarga, esFlorida, esCarta, elabora, entregaHoy, debioLlegar } from './util.js';
@@ -73,12 +73,12 @@ export async function render(root, ctx) {
   const deLaSemana = ordenes.filter(o => o.estado !== 'cancelada' && String(o.creado_en).slice(0, 10) >= lunes);
   if (dow >= 1 && dow <= 3) {
     if (deLaSemana.length) hecho('Pedido de la semana', `${deLaSemana.length} ${deLaSemana.length === 1 ? 'pedido enviado' : 'pedidos enviados'}`);
-    else tarea('pedir', 'Pedir para la semana', dow === 3 ? 'Por proveedor · cierra hoy' : 'Por proveedor · cierra el miércoles', '#/pedir-prov', ir('pedir-prov'));
+    else tarea('pedir', 'Pedir para la semana', dow === 3 ? 'Por proveedor · cierra hoy' : 'Por proveedor · cierra el miércoles', '#/pedir', ir('pedir'));
   } else if (dow === 5) {
     const florida = [...provs.values()].find(p => esFlorida(p.nombre));
     if (florida) {
       if (deLaSemana.some(o => o.proveedor_id === florida.id)) hecho('Pedido a ' + florida.nombre, 'Enviado');
-      else tarea('pedir', 'Pedir a ' + florida.nombre, 'Hoy solo se pide a Florida', '#/pedir-prov/' + florida.id, ir('pedir-prov'));
+      else tarea('pedir', 'Pedir a ' + florida.nombre, 'Hoy solo se pide a Florida', '#/pedir', ir('pedir'));
     }
   }
 
