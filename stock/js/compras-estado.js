@@ -1,5 +1,6 @@
 // Compras de gerencia · lógica sin pantalla (se prueba sola en scripts/e2e-recibir.js).
-//   * Un solo estado visible por orden: Para aprobar → Para enviar → Enviado → Recibido / Llegó incompleto.
+//   * Un solo estado visible por orden, con las mismas palabras para gerencia y encargado:
+//     Para aprobar → Aprobado → En camino → Llegó / Llegó incompleto.
 //     Mapea los estados de la base (borrador, aprobada, enviada, parcial, recibida) sin tocarla.
 //   * Faltante de una orden recibida: lo pedido menos lo que llegó (lo que «No vino» y lo que llegó de menos).
 //   * Texto corto para reclamar el faltante al proveedor por WhatsApp.
@@ -8,10 +9,10 @@ import { fmtNum, fmtMoney, plural } from './util.js';
 
 export const ESTADO_COMPRA = {
   aprobar: { texto: 'Para aprobar', clase: 'estado-borrador' },
-  enviar: { texto: 'Para enviar', clase: 'estado-aprobada' },
-  enviado: { texto: 'Enviado', clase: 'estado-enviada' },
+  enviar: { texto: 'Aprobado', clase: 'estado-aprobada' },
+  enviado: { texto: 'En camino', clase: 'estado-enviada' },
   incompleto: { texto: 'Llegó incompleto', clase: 'estado-incompleto' },
-  recibido: { texto: 'Recibido', clase: 'estado-recibida' },
+  recibido: { texto: 'Llegó', clase: 'estado-recibida' },
   cancelado: { texto: 'Cancelado', clase: 'estado-cancelada' }
 };
 // Orden de avance: un envío con órdenes en distintos estados muestra el más atrasado.

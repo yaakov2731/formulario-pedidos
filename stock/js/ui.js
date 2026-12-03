@@ -1,6 +1,7 @@
 // Piezas de interfaz compartidas: iconos, avisos, stepper, esqueletos, hoja inferior y componentes estilo Apple
 // (lista agrupada, botón fijo abajo, título grande, aviso con Deshacer y selector de local).
 import { h, parseNum, fmtNum, lsGet, lsSet } from './util.js';
+import { swr, ordenesPorEstado } from './api.js';
 
 const P = {
   pedir: 'M3 5h2l2.2 10.2a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.8L19 8H6.2M9 20.2a.9.9 0 1 0 0-.01M17 20.2a.9.9 0 1 0 0-.01',
@@ -256,7 +257,37 @@ export const SUBNAV_PAGOS = [['gasto', 'Gasto'], ['pagos', 'Cuentas'], ['factura
 // Gerencia · Compras: lo que pidió cada local, lo que se manda a proveedores, lo que llega y cuánto se lleva gastado.
 // Armar: los pedidos de los locales por proveedor (aprobar y mandar) o por producto (hoja de armado del depósito).
 export const SUBNAV_ARMAR = [['compras', 'Por proveedor'], ['por-producto', 'Por producto']];
-export const SUBNAV_COMPRAS = [['pedidos', 'Pedidos'], ['compras', 'Armar', SUBNAV_ARMAR], ['recibir', 'Recibir'], ['gasto', 'Gasto']];
+// Tres pasos en orden: 1 Aprobar (por local), 2 Enviar (por proveedor, solo lo aprobado), 3 Llega (lo enviado). Gasto aparte.
+export const SUBNAV_COMPRAS = [['pedidos', '1 Aprobar'], ['compras', '2 Enviar', SUBNAV_ARMAR], ['recibir', '3 Llega'], ['gasto', 'Gasto']];
+// Pendientes de cada paso, para el contador de la pestaña: locales con algo para aprobar, proveedores con algo aprobado
+// para mandar y pedidos en camino (enviados o incompletos).
+// Decidir → Aprobar: qué local abrir y resaltar en el paso 1 (sessionStorage).
+export const CLAVE_VER_LOCAL = 'stock:ver-local';
+export function contarPasos(ordenes) {
+  const con = (o) => (o.orden_items || []).length > 0;
+  const os = (ordenes || []).filter(con);
+  return {
+    pedidos: new Set(os.filter(o => o.estado === 'borrador').map(o => o.local_id)).size,
+    compras: new Set(os.filter(o => o.estado === 'aprobada' && o.proveedor_id).map(o => o.proveedor_id)).size,
+    recibir: os.filter(o => o.estado === 'enviada' || o.estado === 'parcial').length
+  };
+}
+// Subnav de Compras (gerencia) con el número de pendientes de cada paso. Los números llegan después (misma clave de
+// caché para todas las pantallas); el.refrescar() los vuelve a pedir, por ejemplo después de aprobar o enviar.
+export function navCompras(actual) {
+  const el = subnav(SUBNAV_COMPRAS, actual);
+  for (const a of el.querySelectorAll('.subnav-b')) {
+    const id = (a.getAttribute('href') || '').replace('#/', '');
+    if (['pedidos', 'compras', 'recibir'].includes(id)) a.append(h('i', { class: 'subnav-n', 'data-n': id }));
+  }
+  const poner = (d) => {
+    const n = contarPasos(d);
+    for (const i of el.querySelectorAll('.subnav-n')) { const k = n[i.dataset.n] || 0; i.textContent = k ? String(k) : ''; }
+  };
+  el.refrescar = () => swr('g:ord:pasos', () => ordenesPorEstado(['borrador', 'aprobada', 'enviada', 'parcial']), (d) => poner(d)).catch(() => { /* sin red: sin números */ });
+  el.refrescar();
+  return el;
+}
 // En gerencia Gasto está en Compras; la contadora (sin Compras) lo sigue viendo en Pagos.
 export const navPagos = (ctx) => (ctx.rol === 'gerencia' ? SUBNAV_PAGOS.filter(([id]) => id !== 'gasto') : SUBNAV_PAGOS);
 export const SUBNAV_CATALOGO = [['catalogo', 'Productos'], ['categorias', 'Categorías'], ['proveedores', 'Proveedores'], ['locales', 'Locales']];

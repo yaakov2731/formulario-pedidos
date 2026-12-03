@@ -85,8 +85,8 @@ export async function render(root, ctx) {
       const filas = [...porProv].map(([pid, os]) => ({ pid, os, n: os.reduce((s, o) => s + items(o), 0) }))
         .sort((a, b) => porTexto(prov(a.pid), prov(b.pid)))
         .map(({ pid, os, n }) => filaLista({ texto: prov(pid), sub: [...new Set(os.map(o => nombreLocal(o.local_id)))].sort(porTexto).join(' · '), valor: plural(n, 'ítem', 'ítems'),
-          href: '#/compras', chevron: true, clase: 'gh-fila', attrs: { 'data-grupo': 'aprobar', 'data-prov': pid }, onClick: () => desdeHoy('compras') }));
-      grupos.push(listaGrupo('Para aprobar', recortar(filas, '#/compras', filas.length), { clase: 'gh-aprobar' }));
+          href: '#/pedidos', chevron: true, clase: 'gh-fila', attrs: { 'data-grupo': 'aprobar', 'data-prov': pid }, onClick: () => desdeHoy('pedidos') }));
+      grupos.push(listaGrupo('Para aprobar', recortar(filas, '#/pedidos', filas.length), { clase: 'gh-aprobar' }));
     }
 
     // ---- entregas de hoy: pedidos mandados a proveedores que entregan hoy ----

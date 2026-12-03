@@ -2,7 +2,7 @@
 // Prueba de punta a punta de Compras con un estado, Recibir contra lo pedido, reclamo de faltante y subas de precio
 // (manual, no corre en CI). Servidor estático y API de Supabase mockeada, como e2e-recibir-factura.js.
 // Gerencia, en celular (390 px) y PC (1366 px):
-//   * Enviar y Pedidos: un solo estado por orden o envío (Para aprobar, Para enviar, Enviado, Llegó incompleto, Recibido).
+//   * Enviar (paso 2, solo lo aprobado) y Aprobar (paso 1, un ticket por local): un solo estado por orden (Para aprobar, Aprobado, En camino, Llegó incompleto, Llegó).
 //   * Recibir: abre con lo pedido; «Llegó todo» en un toque; corregir filas → «Llegó incompleto» con el faltante en la base.
 //   * Reclamar faltante: texto para WhatsApp con producto, pedido, llegó, falta y la razón social del local.
 //   * Aviso de suba (> 5 % contra el último precio pagado al mismo proveedor) en Recibir y Recibir con factura.
@@ -237,8 +237,8 @@ const shot = async (p, n) => { await p.evaluate(() => document.querySelectorAll(
         ], '2026-11-06')
       };
     });
-    ok(r.est.join(' · ') === 'Para aprobar · Para enviar · Enviado · Llegó incompleto', 'estado único: borrador, aprobada, enviada, parcial → ' + r.est.join(' · '));
-    ok(r.recibidaCompleta === 'Recibido' && r.recibidaConFalta === 'Llegó incompleto', 'recibida sin faltante = Recibido; con faltante = Llegó incompleto (lo agregado no cuenta)');
+    ok(r.est.join(' · ') === 'Para aprobar · Aprobado · En camino · Llegó incompleto', 'estado único: borrador, aprobada, enviada, parcial → ' + r.est.join(' · '));
+    ok(r.recibidaCompleta === 'Llegó' && r.recibidaConFalta === 'Llegó incompleto', 'recibida sin faltante = Llegó; con faltante = Llegó incompleto (lo agregado no cuenta)');
     ok(r.varias === 'Para aprobar', 'un envío con órdenes en distintos estados muestra uno solo: el más atrasado');
     ok(JSON.stringify(r.falt) === '[2,6]', 'faltante = pedido − llegó (sin lo completo ni lo agregado) · ' + JSON.stringify(r.falt));
     ok(r.suba12 && r.suba12.pct === 12 && r.suba4 === null && r.sinPrevio === null && r.baja === null, 'suba solo si pasa el 5 % y hay precio anterior');
@@ -258,27 +258,19 @@ const shot = async (p, n) => { await p.evaluate(() => document.querySelectorAll(
     const tarjetas = await p.locator('section.pp').evaluateAll(els => els.map(e => ({ prov: e.dataset.prov, est: [...e.querySelectorAll('.pp-head .estado')].map(x => x.textContent) })));
     ok(tarjetas.every(t => t.est.length === 1), `[${s}] Enviar: cada proveedor con un solo estado · ` + JSON.stringify(tarjetas));
     const bar = tarjetas.find(t => t.prov === 'Barcena'), dsT = tarjetas.find(t => t.prov === 'Distri Stock');
-    ok(bar && bar.est[0] === 'Para aprobar' && dsT && dsT.est[0] === 'Para enviar', `[${s}] Barcena (un local por aprobar y otro aprobado) = Para aprobar; Distri Stock = Para enviar`);
+    ok(bar && bar.est[0] === 'Aprobado' && dsT && dsT.est[0] === 'Aprobado', `[${s}] Enviar solo tiene lo aprobado: Barcena y Distri Stock = Aprobado`);
     await shot(p, `01-compras-enviar-${s}`);
 
-    // ===== Pedidos: tabla con un estado por envío =====
-    await ir(p, '#/pedidos', '.pt-filtros');
-    await p.locator('[data-filtro="todos"]').click();
-    await p.waitForSelector('.pt-envio');
-    const filas = await p.locator('.pt-envio').evaluateAll(els => els.map(e => [...e.querySelectorAll('.pt-est .estado')].map(x => x.textContent)));
-    ok(filas.every(f => f.length === 1), `[${s}] Pedidos: cada envío con un solo estado`);
-    const todos = new Set(filas.flat());
-    ok(['Para aprobar', 'Para enviar', 'Enviado', 'Llegó incompleto', 'Recibido'].every(x => todos.has(x)), `[${s}] Pedidos muestra los cinco estados · ` + [...todos].join(', '));
-    ok(/Para aprobar/.test(await p.locator('[data-filtro="revisar"]').innerText()) && /Para enviar/.test(await p.locator('[data-filtro="aprobados"]').innerText()), `[${s}] filtros con los nombres nuevos`);
-    await shot(p, `02-compras-pedidos-${s}`);
-    // El envío incompleto ofrece reclamar desde la tabla.
-    await p.locator('.pt-envio', { hasText: 'Shopping' }).filter({ hasText: 'Llegó incompleto' }).locator('.pt-fila').click();
-    ok(await p.locator('[data-accion="reclamar"]', { hasText: 'Reclamar faltante a Distri Stock' }).count() === 1, `[${s}] en Pedidos, el envío incompleto tiene «Reclamar faltante»`);
+    // ===== Aprobar (paso 1): un ticket por local con lo que está para aprobar =====
+    await ir(p, '#/pedidos', '.ap-local');
+    ok(await p.locator('.ap-local').count() >= 1 && await p.locator('.pt-envio, .pt-filtros').count() === 0, `[${s}] Aprobar: un ticket por local, sin la tabla de antes`);
+    ok(/^1 Aprobar/.test(await p.locator('.subnav-b.is-on').innerText()), `[${s}] Aprobar es el paso 1`);
+    await shot(p, `02-compras-aprobar-${s}`);
 
     // ===== Recibir: abre con lo pedido =====
     await ir(p, '#/recibir', '.grupo-prov[data-orden="o-env"]');
     const card = p.locator('.grupo-prov[data-orden="o-env"]');
-    ok(await card.locator('.gp-head .estado').count() === 1 && await card.locator('.gp-head .estado').innerText() === 'Enviado', `[${s}] Recibir: la orden muestra un solo estado (Enviado)`);
+    ok(await card.locator('.gp-head .estado').count() === 1 && await card.locator('.gp-head .estado').innerText() === 'En camino', `[${s}] Recibir: la orden muestra un solo estado (En camino)`);
     ok(await card.getByLabel('Cantidad recibida de Tomate perita').inputValue() === '10' && await card.getByLabel('Cantidad recibida de Crema de leche').inputValue() === '6', `[${s}] abre con lo pedido cargado`);
     ok(await card.locator('.rec-ok').innerText() === 'Llegó todo' && /Llegó todo lo pedido/.test(await card.locator('.rec-resumen').innerText()), `[${s}] sin corregir: botón «Llegó todo»`);
     await shot(p, `03-recibir-con-lo-pedido-${s}`);
@@ -353,7 +345,7 @@ const shot = async (p, n) => { await p.evaluate(() => document.querySelectorAll(
     await shot(p, `07-factura-suba-${s}`);
 
     // ===== Hoy: Subas de precio =====
-    await ir(p, '#/hoy', '.gh-sem');
+    await ir(p, '#/tablero', '.gh-sem');
     await p.waitForSelector('.gh-subas', { timeout: 8000 }).catch(() => {});
     const subas = await p.locator('.gh-subas .lg-fila').allInnerTexts();
     ok(subas.length >= 1 && /Tomate perita/.test(subas[0]) && /\+16 %/.test(subas[0]) && /antes \$ 1\.900/.test(subas[0]), `[${s}] Hoy: Subas de precio con el tomate (+16 %) · ` + JSON.stringify(subas));
@@ -366,7 +358,7 @@ const shot = async (p, n) => { await p.evaluate(() => document.querySelectorAll(
   // ===== Sin historial de precios: Hoy no muestra la sección y Recibir funciona igual =====
   {
     const { c, p } = await nuevo({ width: 390, height: 844 }, { sinHistorial: true });
-    await ir(p, '#/hoy', '.gh-sem');
+    await ir(p, '#/tablero', '.gh-sem');
     await p.waitForSelector('.gh-hojas:not(:has(.gh-cargando))', { timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(400);
     ok(!(await p.locator('.gh-subas').count()), 'sin historial de precios, Hoy no muestra «Subas de precio»');

@@ -185,7 +185,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
       await p.waitForSelector('.hoy-turno');
       ok(await p.locator('.hoy-top').count() === 1 && await p.locator('.tab.is-active').textContent() === 'Hoy', '"‹ Hoy" vuelve a Hoy');
       await p.locator('.tab[data-nav="mas"]').click(); await p.waitForSelector('.mas-link');
-      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Hoja del día|Pedir de la lista completa|Facturas|Notas', 'encargado: Más con la hoja, pedir de la lista, Facturas y Notas · ' + (await texto(p, '.mas-link .lg-n')).join('|'));
+      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Hoja del día|Facturas|Notas', 'encargado: Más con la hoja, Facturas y Notas (pedir está en Pedidos) · ' + (await texto(p, '.mas-link .lg-n')).join('|'));
       await shot(p, 'mas-encargado-390');
       await p.goto(BASE + '#/mis-pedidos'); await p.waitForSelector('.ped, .empty');
       ok(await p.locator('.tab.is-active').textContent() === 'Pedidos', '#/mis-pedidos es su pestaña (Pedidos)');
@@ -216,7 +216,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
       ok(await sinDesborde(p), 'Shopping 390: sin desbordes');
       await shot(p, 'hoy-shopping-390');
       await p.locator('.tab[data-nav="mas"]').click(); await p.waitForSelector('.mas-link');
-      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Hoja del depósito|Retiros|Pedir de la lista completa|Facturas|Notas', 'Shopping: Más con la hoja del depósito, Retiros, pedir, Facturas y Notas');
+      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Hoja del depósito|Retiros|Facturas|Notas', 'Shopping: Más con la hoja del depósito, Retiros, Facturas y Notas');
       await p.goto(BASE + '#/elaborados'); await p.waitForFunction(() => location.hash === '#/hoy');
       ok(true, 'Shopping: #/elaborados lleva a Hoy');
     } else {
@@ -262,7 +262,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
       ok((await texto(p, '[data-grupo="diferencias"]')).join(' / ') === 'Umo Grill Ayer · 1 producto −$ 24.000', 'gerencia: diferencias del día en $ · ' + (await texto(p, '[data-grupo="diferencias"]')).join(' / '));
       ok((await texto(p, '[data-grupo="locales"]')).join(' / ') === 'Shopping Sin cierre ayer / Trento Café Sin cierre ayer · Sin pedido esta semana', 'gerencia: locales sin cierre o sin pedido · ' + (await texto(p, '[data-grupo="locales"]')).join(' / '));
       ok(await p.locator('.tb-card, .kpi').count() === 0 && !/estimad/i.test(await p.locator('#view').innerText()), 'gerencia: sin tarjetas grandes ni "margen estimado"');
-      ok((await texto(p, '.tabbar .tab')).join('|') === 'Inicio|Stock|Pedidos|Costos|Más', 'gerencia: barra Inicio · Stock · Pedidos · Costos · Más');
+      ok((await texto(p, '.tabbar .tab')).join('|') === 'Inicio|Stock|Compras|Costos|Más', 'gerencia: barra Inicio · Stock · Compras · Costos · Más');
       ok(await sinDesborde(p), 'gerencia 390: sin desbordes ni texto cortado');
       await shot(p, 'hoy-gerencia-datos-390');
       await p.locator('#scroller').evaluate(el => el.scrollTo(0, el.scrollHeight));

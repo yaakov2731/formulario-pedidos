@@ -195,16 +195,13 @@ export function debioLlegar(creadoEn, diasEntrega, hoy = hoyISO()) {
   return true;
 }
 
-// Estados del pedido en palabras del encargado (pestaña Pedidos).
+// Estados del pedido: las mismas palabras para el encargado (pestaña Pedidos) y gerencia (compras-estado.js).
 export const ESTADOS_LOCAL = {
-  borrador: 'Esperando aprobación', aprobada: 'Esperando aprobación', enviada: 'En camino',
-  parcial: 'Llegó incompleto', recibida: 'Recibido', cancelada: 'Cancelado'
+  borrador: 'Para aprobar', aprobada: 'Aprobado', enviada: 'En camino',
+  parcial: 'Llegó incompleto', recibida: 'Llegó', cancelada: 'Cancelado'
 };
 
-export const ESTADOS = {
-  borrador: 'En revisión', aprobada: 'Aprobado', enviada: 'Enviado al proveedor',
-  recibida: 'Recibido', parcial: 'Recibido parcial', cancelada: 'Cancelado'
-};
+export const ESTADOS = { ...ESTADOS_LOCAL };
 
 // ---- fechas (día calendario, en texto aaaa-mm-dd) ----
 const pad = (n) => String(n).padStart(2, '0');

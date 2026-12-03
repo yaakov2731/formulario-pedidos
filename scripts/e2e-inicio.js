@@ -87,7 +87,7 @@ function datos() {
     await listo(p);
     ok(await p.evaluate(() => location.hash) === '#/inicio', `${n}: #/hoy de gerencia lleva al Inicio`);
     const tabs = ancho === 390 ? await p.locator('.tabbar .tab span').allInnerTexts() : await p.locator('.side-nav .side-link:not(.side-out) span').allInnerTexts();
-    ok(tabs.join(' · ') === 'Inicio · Stock · Pedidos · Costos · Más', `${n}: barra "Inicio · Stock · Pedidos · Costos · Más" · ${tabs.join(' · ')}`);
+    ok(tabs.join(' · ') === 'Inicio · Stock · Compras · Costos · Más', `${n}: barra "Inicio · Stock · Compras · Costos · Más" · ${tabs.join(' · ')}`);
     ok(await p.locator((ancho === 390 ? '.tabbar' : '.side-nav') + ' .chip-mod').count() === 4, `${n}: chip de color en Inicio, Stock, Pedidos y Costos`);
     ok(await txt(p, '.titulo') === '¿Qué hacemos?', `${n}: título "¿Qué hacemos?"`);
     const card = async (m) => ({ n: await txt(p, `.tm[data-mod="${m}"] .tm-n`), t: await txt(p, `.tm[data-mod="${m}"] .tm-t`), s: await txt(p, `.tm[data-mod="${m}"] .tm-s`) });

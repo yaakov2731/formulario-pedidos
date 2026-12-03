@@ -217,7 +217,7 @@ const valor = (p, id) => p.locator(`.prod[data-id="${id}"] .step-val`).inputValu
       // Mis pedidos: pestaña propia.
       await p.goto(BASE + '#/mis-pedidos'); await p.waitForSelector('#mis-pedidos .ped');
       await p.waitForTimeout(300);
-      ok(await p.locator('.tab.is-active').innerText() === 'Mis pedidos' && await p.locator('#mis-pedidos .ped').count() === 3, '#/mis-pedidos es su pestaña, con 3 pedidos');
+      ok(await p.locator('.tab.is-active').innerText() === 'Pedidos' && await p.locator('#mis-pedidos .ped').count() === 2 && /Llegaron \(últimos 7 días\): Barcena/.test(await p.locator('.mis-llegaron').innerText()), '#/mis-pedidos es su pestaña: 2 por llegar y lo que llegó en la línea gris');
       const enVista = await p.locator('#mis-pedidos').evaluate(el => { const r = el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; });
       ok(enVista, '#/mis-pedidos muestra la sección Mis pedidos');
       await p.locator('#mis-pedidos .ped-b').first().click();
@@ -232,7 +232,7 @@ const valor = (p, id) => p.locator(`.prod[data-id="${id}"] .step-val`).inputValu
       ok(items.length === 2 && de('chorizo') === 15 && de('cerveza') === 1, 'se envía chorizo 15 (corregido) y cerveza 1 (sugerido) · ' + JSON.stringify(items.map(i => [i.producto_id, i.cantidad_pedida])));
       ok(db.posts.filter(x => x.t === 'ordenes_compra').every(x => x.b.estado === 'borrador'), 'órdenes en borrador');
       await p.waitForTimeout(400);
-      ok(await p.locator('#mis-pedidos .ped').count() === 5, 'Mis pedidos suma los 2 enviados');
+      ok(await p.locator('#mis-pedidos .ped').count() === 4 && await p.locator('.mis-semana .ped').count() === 2, 'Pedidos suma los 2 enviados en "Pedidos de esta semana"');
       await p.goto(BASE + '#/pedir'); await p.waitForSelector('.prod[data-id="chorizo"]');
       ok(await valor(p, 'chorizo') === '0' && await valor(p, 'cerveza') === '0', 'lo recién enviado pasa a "sin recibir" y el sugerido queda en 0');
       ok(db.log.filter(l => l.rol === 'encargado').every(l => !/precio|ventas|receta|factura/.test(l.t)), 'el encargado no consulta precios, ventas, recetas ni facturas');

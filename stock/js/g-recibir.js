@@ -8,7 +8,7 @@
 import { mount, h, fmtNum, parseNum, porTexto, fechaCorta, tokens, coincide, esCarta, plural, lsGet, lsSet, hoyISO, sumarDias } from './util.js';
 import { swr, ordenesPorEstado, ordenesHistorial, registrarRecepcion, cerrarPedidosViejos, facturasLocales, marcarFacturaLocal, urlComprobante, historialPrecios, mensajeError } from './api.js';
 import { G, cargarG, nombreLocal, razonLocal, refrescarPrecio } from './datos.js';
-import { esqueleto, vacio, toast, icon, hoja, subnav, banner, listaGrupo, filaLista, SUBNAV_COMPRAS } from './ui.js';
+import { esqueleto, vacio, toast, icon, hoja, banner, listaGrupo, filaLista, navCompras } from './ui.js';
 import { estadoCompra, textoEstado, claseEstado, faltantesDe, textoReclamo, subaPrecio, textoSuba, ultimoPrecio } from './compras-estado.js';
 import { whatsappAR } from './pagos-util.js';
 
@@ -43,12 +43,14 @@ export async function render(root, ctx) {
   let ordenes = [];
   let subidas = [];
   let incompletas = [];   // recibidas en los últimos días con algo que no llegó
+  let historial = [];     // recibidas en los últimos días (abajo, en Historial)
   let precios = null;     // historial de precios (null = todavía no o no se pudo leer: se compara con el precio actual)
   let reclamados = new Set(lsGet('g:rec:reclamados', []));
   const marcarReclamado = (o) => { reclamados.add(o.id); lsSet('g:rec:reclamados', [...reclamados].slice(-200)); pintar(); };
   // Misma cabecera que Compras (título y pestañas arriba) para que no salte al cambiar entre Enviar, Recibir y Gasto.
-  const cab = h('header', { class: 'vista-head' }, h('h1', { class: 'titulo', text: 'Recibir' }), h('p', { class: 'sub', text: 'Pedidos enviados que esperan mercadería' }));
-  const nav = [subnav(SUBNAV_COMPRAS, 'recibir'), h('div', { class: 'vista-head rec-factura-box' },
+  const cab = h('header', { class: 'vista-head' }, h('h1', { class: 'titulo', text: 'Compras' }), h('p', { class: 'sub', text: 'Paso 3 de 3: lo enviado que todavía no llegó, lo más viejo primero' }));
+  const navEl = navCompras('recibir');
+  const nav = [navEl, h('div', { class: 'vista-head rec-factura-box' },
     h('a', { class: 'btn btn-ghost rec-factura', href: '#/recibir-factura' }, icon('recibir', 18), h('span', { text: 'Recibir con factura' })))];
 
   function tarjeta(o) {
@@ -205,7 +207,8 @@ export async function render(root, ctx) {
   async function recargar() {
     const [esp, hist] = await Promise.all([ordenesPorEstado(ESPERA), ordenesHistorial(sumarDias(hoyISO(), -DIAS_INCOMPLETAS)).catch(() => null)]);
     ordenes = esp;
-    if (hist) incompletas = hist.filter(o => o.estado === 'recibida' && faltantesDe(o).length);
+    if (hist) ponerHistorial(hist);
+    navEl.refrescar();
     pintar();
   }
 
@@ -265,14 +268,31 @@ export async function render(root, ctx) {
       listaGrupo(null, filas)), { pie: ok });
   }
 
+  const ponerHistorial = (hist) => {
+    incompletas = hist.filter(o => o.estado === 'recibida' && faltantesDe(o).length);
+    historial = hist.filter(o => o.estado === 'recibida' && !faltantesDe(o).length);
+  };
+  // Lo que ya llegó en los últimos días, al final y en gris: proveedor, local y fecha del pedido.
+  function historialEl() {
+    if (!historial.length) return null;
+    const filas = historial.slice(0, 30).map(o => {
+      const prov = G.provs.get(o.proveedor_id);
+      const k = estadoCompra(o);
+      return filaLista({ texto: prov ? prov.nombre : 'Proveedor', sub: `${nombreLocal(o.local_id)} · pedido ${fechaCorta(o.creado_en).split(' · ')[0]}`, valor: textoEstado(k), clase: 'rec-hist', attrs: { 'data-historial': o.id } });
+    });
+    return listaGrupo('Historial', filas, { clase: 'rec-historial', pie: `Lo que llegó en los últimos ${DIAS_INCOMPLETAS} días.` });
+  }
+
   function pintar() {
     if (!ctx.alive()) return;
-    mount(root, cab, ...nav, viejosEl(), subidasEl(), ...(ordenes.length ? ordenes.map(tarjeta) : [vacio('Nada para recibir', 'Los pedidos enviados por WhatsApp aparecen acá. Si llegó algo pedido por fuera, usá «Recibir con factura».')]), incompletasEl());
+    // Lo enviado hace más tiempo primero (ordenesPorEstado ya viene por fecha de pedido).
+    const pendientes = ordenes.slice().sort((a, b) => String(a.creado_en).localeCompare(String(b.creado_en)));
+    mount(root, cab, ...nav, viejosEl(), subidasEl(), ...(pendientes.length ? pendientes.map(tarjeta) : [vacio('Nada en camino', 'Los pedidos enviados a los proveedores aparecen acá. Si llegó algo pedido por fuera, usá «Recibir con factura».')]), incompletasEl(), historialEl());
   }
   mount(root, cab, ...nav, esqueleto(3));
   await cargarG(['prods', 'provs', 'locales', 'precios'], () => {});
   facturasLocales({ estado: 'pendiente', limite: 50 }).then((d) => { subidas = d; pintar(); }).catch(() => { /* sin SQL 0022 todavía */ });
-  ordenesHistorial(sumarDias(hoyISO(), -DIAS_INCOMPLETAS)).then((d) => { incompletas = d.filter(o => o.estado === 'recibida' && faltantesDe(o).length); pintar(); }).catch(() => { /* sin historial: no hay lista de incompletas */ });
+  ordenesHistorial(sumarDias(hoyISO(), -DIAS_INCOMPLETAS)).then((d) => { ponerHistorial(d); pintar(); }).catch(() => { /* sin historial: no hay lista de incompletas */ });
   await swr('g:ord:env', () => ordenesPorEstado(ESPERA), (d) => {
     ordenes = d; pintar();
     // Historial de precios de lo que se espera, para avisar subas (sin él se compara con el precio actual).

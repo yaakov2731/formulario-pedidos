@@ -6,7 +6,7 @@ import { icon, toast, esqueleto, activarTituloGrande, CLAVE_DESDE_HOY } from './
 // Pestañas por rol. incluye: pantallas que viven dentro de esa pestaña (quedan marcadas en ella). Lo demás está en Más,
 // una lista tipo Ajustes (mas.js, MAS de abajo).
 // Encargado (también el Shopping): Hoy · Pedidos · Más. Hoy es el turno: Apertura → Servicio → Cierre.
-// Gerencia: Inicio · Stock · Pedidos · Costos · Más, cada módulo con su color (chip en la barra, MODULOS de abajo).
+// Gerencia: Inicio · Stock · Compras · Costos · Más, cada módulo con su color (chip en la barra, MODULOS de abajo).
 // Administración: Pagos · Más.
 const NAV = {
   encargado: [
@@ -17,7 +17,7 @@ const NAV = {
   gerencia: [
     { id: 'inicio', label: 'Inicio', icono: 'hoy', modulo: 'inicio', incluye: ['decidir'] },
     { id: 'hay', label: 'Stock', icono: 'stock', modulo: 'stock', incluye: ['stock', 'sector', 'control', 'perdida', 'semaforo', 'local', 'producto', 'conteos', 'lugares', 'g-retiros'] },
-    { id: 'pedidos', label: 'Pedidos', icono: 'pedir', modulo: 'pedidos', incluye: ['compras', 'por-producto', 'comprar', 'cargar', 'cargar-revisar', 'recibir', 'recibir-factura', 'gasto'] },
+    { id: 'pedidos', label: 'Compras', icono: 'pedir', modulo: 'pedidos', incluye: ['compras', 'por-producto', 'comprar', 'cargar', 'cargar-revisar', 'recibir', 'recibir-factura', 'gasto'] },
     { id: 'costos', label: 'Costos', icono: 'ventas', modulo: 'costos' },
     { id: 'mas', label: 'Más', icono: 'menu', incluye: ['tablero', 'ajustes',
       'resumen', 'ventas', 'analisis', 'merma', 'recetas', 'produccion', 'elaborados', 'pagos', 'facturas', 'historial', 'cargar-pago',
@@ -32,7 +32,7 @@ const NAV = {
 // en la miga de arriba. Lo que no está acá (Más, Pagos, Ajustes, Inicio) queda con el color base.
 const MODULOS = {
   stock: { nombre: 'Stock', rutas: ['hay', 'stock', 'sector', 'control', 'perdida', 'semaforo', 'local', 'producto', 'conteos', 'lugares', 'g-retiros'] },
-  pedidos: { nombre: 'Pedidos', rutas: ['pedidos', 'compras', 'por-producto', 'comprar', 'cargar', 'cargar-revisar', 'recibir', 'recibir-factura', 'gasto'] },
+  pedidos: { nombre: 'Compras', rutas: ['pedidos', 'compras', 'por-producto', 'comprar', 'cargar', 'cargar-revisar', 'recibir', 'recibir-factura', 'gasto'] },
   costos: { nombre: 'Costos', rutas: ['costos'] },
   recetas: { nombre: 'Recetas', rutas: ['recetas', 'produccion', 'elaborados'] },
   problemas: { nombre: 'Problemas', rutas: ['decidir'] }
@@ -40,11 +40,11 @@ const MODULOS = {
 const ROTULOS = {
   hay: 'Lo que hay', stock: 'Stock por local', sector: 'Control de hoy', control: 'Control de la semana', perdida: 'Pérdida', semaforo: 'Locales',
   local: 'Local', producto: 'Producto', conteos: 'Conteos', lugares: 'Lugares', 'g-retiros': 'Retiros',
-  pedidos: 'Para aprobar', compras: 'Armar', 'por-producto': 'Por producto', comprar: 'Comprar por cierres', cargar: 'Cargar', 'cargar-revisar': 'Revisar',
-  recibir: 'Recibir', 'recibir-factura': 'Factura', gasto: 'Gasto', costos: 'Por plato', recetas: 'Platos', produccion: 'Producción', elaborados: 'Elaborados', decidir: 'Para decidir'
+  pedidos: 'Aprobar', compras: 'Enviar', 'por-producto': 'Por producto', comprar: 'Comprar por cierres', cargar: 'Cargar', 'cargar-revisar': 'Revisar',
+  recibir: 'Llega', 'recibir-factura': 'Factura', gasto: 'Gasto', costos: 'Por plato', recetas: 'Platos', produccion: 'Producción', elaborados: 'Elaborados', decidir: 'Para decidir'
 };
 const moduloDe = (id) => Object.keys(MODULOS).find(k => MODULOS[k].rutas.includes(id)) || null;
-// Más: filas tipo Ajustes. Encargado: la hoja completa, pedir de la lista, retiros (Shopping), facturas y notas. Gerencia:
+// Más: filas tipo Ajustes. Encargado: la hoja completa, retiros (Shopping), facturas y notas. Gerencia:
 // Problemas, Locales (semáforo), Tablero, Comprar por cierres, Stock y control, Números, Recetas, Pagos, Catálogo,
 // Ajustes y Notas. Abajo de todo, con quién se entró y Cerrar sesión.
 const MAS = {
@@ -52,7 +52,6 @@ const MAS = {
     { id: 'hoja', label: 'Hoja del día', icono: 'hoja', sub: 'Apertura y cierre en una lista', soloElabora: true },
     { id: 'hoja', label: 'Hoja del depósito', icono: 'hoja', sub: 'Abrir y cerrar por sector', soloShopping: true },
     { id: 'retiros', label: 'Retiros', icono: 'retiro', sub: 'Qué sale del depósito', soloShopping: true },
-    { id: 'pedir', label: 'Pedir de la lista completa', icono: 'buscar', sub: 'Buscar cualquier producto' },
     { id: 'subir-factura', label: 'Facturas', icono: 'recibir' },
     { id: 'notas', label: 'Notas', icono: 'nota' }
   ],

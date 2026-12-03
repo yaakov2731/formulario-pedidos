@@ -551,7 +551,8 @@ const irSec = async (pg, id) => {
   ok(db.log.filter(l => l.rol === 'encargado').every(l => !/ventas|receta|produccion|merma|alias|importar|precio|pago|factura|cuenta_corriente|tablero|comprobante|storage/i.test(l.t)), 'el encargado nunca consulta ventas, recetas, producción, merma ni precios ' + [...new Set(db.log.filter(l => l.rol === 'encargado' && /ventas|receta|produccion|merma|alias|importar|precio|pago|factura|cuenta_corriente|tablero|comprobante|storage/i.test(l.t)).map(l => l.t))].join());
   ok(db.log.filter(l => l.t === 'rpc/sugerido_pedido').every(l => l.rol !== null), 'sugerido_pedido solo con sesión');
   ok(await e.locator('.ped').count() === 4, 'Mis pedidos lista 4 pedidos');
-  ok((await e.locator('.ped').first().innerText()).includes('Esperando aprobación'), 'estado "Esperando aprobación" (borrador, en palabras del encargado)');
+  ok((await e.locator('.ped').first().innerText()).includes('Para aprobar'), 'estado "Para aprobar" (borrador, mismas palabras que gerencia)');
+  ok(await e.locator('.mis-hacer[href="#/pedir-prov"]').innerText() === 'Hacer pedido', 'Pedidos del encargado: botón "Hacer pedido"');
   await e.locator('.ped-b').first().click();
   await shot(e, '05-mis-pedidos-m', true);
   ok(await e.locator('a[data-nav]').count() === 4 || await e.locator('.tab').count() >= 2, 'encargado solo tiene Pedir / Mis pedidos / Notas / Salir');
@@ -560,7 +561,7 @@ const irSec = async (pg, id) => {
   // Más: lista tipo Ajustes con Facturas y Notas, quién entró y Cerrar sesión.
   await e.locator('.tab[data-nav="mas"]').click();
   await e.waitForSelector('.mas-link');
-  ok((await e.locator('.mas-link .lg-n').allInnerTexts()).map(x => x.trim()).join('|') === 'Hoja del día|Pedir de la lista completa|Facturas|Notas' && await e.locator('.mas-salir').count() === 1, 'Más del encargado: la hoja, pedir de la lista, Facturas, Notas y Cerrar sesión');
+  ok((await e.locator('.mas-link .lg-n').allInnerTexts()).map(x => x.trim()).join('|') === 'Hoja del día|Facturas|Notas' && await e.locator('.mas-salir').count() === 1, 'Más del encargado: la hoja, Facturas, Notas y Cerrar sesión');
   ok(await e.locator('.tab-mas.is-active').count() === 1, 'Más queda marcado');
   await e.goto(BASE + '#/catalogo');
   await e.waitForSelector('.hoy-turno, .empty');
@@ -633,7 +634,7 @@ const irSec = async (pg, id) => {
   // Rediseño v2: gerencia abre en el Inicio (módulos de color); el tablero de siempre queda en Más → Tablero (#/tablero).
   await g.waitForFunction(() => location.hash === '#/inicio' && /qué hacemos/i.test((document.querySelector('h1') || {}).innerText || ''), null, { timeout: 10000 });
   ok(true, 'gerencia cae en el Inicio · ' + await g.locator('h1').first().innerText());
-  ok((await g.locator('.sidebar .side-link').allInnerTexts()).map(x => x.trim()).join('|') === 'Inicio|Stock|Pedidos|Costos|Más|Salir', 'gerencia: barra lateral Inicio · Stock · Pedidos · Costos · Más + Salir');
+  ok((await g.locator('.sidebar .side-link').allInnerTexts()).map(x => x.trim()).join('|') === 'Inicio|Stock|Compras|Costos|Más|Salir', 'gerencia: barra lateral Inicio · Stock · Compras · Costos · Más + Salir');
   await g.evaluate(() => { location.hash = '#/tablero'; });
   await g.waitForSelector('.gh-diferencias', { timeout: 10000 }).catch(async () => { console.log('DEBUG', (await g.locator('body').innerText()).slice(0, 600)); console.log(JSON.stringify(db.log.slice(-8))); throw new Error('Tablero de gerencia no cargó'); });
   ok(await g.locator('h1').first().innerText() === 'Tablero', 'Más → Tablero: el tablero de siempre sigue en #/tablero');
@@ -662,9 +663,10 @@ const irSec = async (pg, id) => {
   await g.locator('dialog .lg-fila', { hasText: 'Todos los locales' }).click();
   await g.waitForFunction(() => /\$ 2,85 M/.test((document.querySelector('.gh-sem') || {}).innerText));
   await g.locator('[data-grupo="aprobar"][data-prov="' + PV.barcena + '"]').click();
-  await g.waitForSelector('.grupo-prov', { timeout: 8000 });
-  ok(await g.locator('.side-link.is-active').innerText() === 'Pedidos' && await g.locator('.volver-hoy').count() === 1, 'Para aprobar lleva a Compras (por proveedor) con "‹ Tablero" para volver');
-  ok((await g.locator('.subnav-b').allInnerTexts()).join('|') === 'Pedidos|Armar|Recibir|Gasto', 'Compras: Pedidos · Armar · Recibir · Gasto');
+  await g.waitForSelector('.ap-local', { timeout: 8000 });
+  ok(await g.locator('.side-link.is-active').innerText() === 'Compras' && await g.locator('.volver-hoy').count() === 1, 'Para aprobar lleva a Compras paso 1 (por local) con "‹ Tablero" para volver');
+  const pasos = async (pg) => (await pg.locator('.subnav-b').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim().replace(/ \d+$/, '')).join('|');
+  ok(await pasos(g) === '1 Aprobar|2 Enviar|3 Llega|Gasto', 'Compras: 1 Aprobar · 2 Enviar · 3 Llega · Gasto · ' + await pasos(g));
   await g.locator('.volver-hoy').click();
   await g.waitForSelector('.gh-sem');
   ok(await g.locator('h1').first().innerText() === 'Tablero', '"‹ Tablero" vuelve al Tablero');
@@ -674,47 +676,29 @@ const irSec = async (pg, id) => {
   await g.goto(BASE + '#/tablero');
   await g.waitForSelector('.gh-sem');
   await g.goto(BASE + '#/pedidos');
-  await g.waitForSelector('.ped-tabla', { timeout: 8000 });
-  ok(await g.locator('.side-link.is-active').innerText() === 'Pedidos' && await g.locator('.subnav-b.is-on').innerText() === 'Pedidos' && await g.locator('.grupo-prov').count() === 0, 'Pedidos (dentro de Compras) abre en "De los locales" (tabla), sin lo de proveedores');
-  ok(await g.locator('[data-accion="ir-compras"]').count() === 1, 'Pedidos tiene el acceso a Compras cuando hay algo para mandar');
-  ok(await g.locator('.pt-envio').count() === 2, `tabla: un renglón por pedido de cada local (Umo de Ruth y Trento de Angelica), no por proveedor (${await g.locator('.pt-envio').count()})`);
-  ok(await g.locator('.pt-h').isVisible(), 'en PC la tabla tiene encabezados');
-  const filaUmo = g.locator('.pt-envio', { hasText: 'Umo Grill' });
-  const txtUmo = (await filaUmo.innerText()).replace(/\s+/g, ' ');
-  ok(/Ruth Coronel/.test(txtUmo) && /6 productos/.test(txtUmo) && /Barcena/.test(txtUmo) && /Sin proveedor/.test(txtUmo) && /Para aprobar/.test(txtUmo) && /Nota/.test(txtUmo), 'fila: local, encargado, productos, proveedores, estado y nota · ' + txtUmo);
-  ok((await g.locator('.pt-envio').first().innerText()).includes('Umo Grill'), 'lo más nuevo arriba');
-  await g.locator('[data-filtro="enviados"]').click();
-  ok(await g.locator('.pt-envio').count() === 1 && /Recibido/.test(await g.locator('.pt-envio').innerText()), 'filtro Enviados muestra el historial (pedido recibido de Trento)');
-  await g.locator('[data-filtro="revisar"]').click();
-  await shot(g, '10-g-pedidos-tabla-pc');
-  await filaUmo.locator('.pt-fila').click();
-  await g.waitForSelector('.pt-det');
-  ok(await g.locator('.pt-det .det-fila:not(.det-h)').count() === 6, 'detalle: los 6 productos del pedido');
-  ok(/Entregar antes de las 10/.test(await g.locator('.pt-det .pt-nota').innerText()), 'detalle: nota del local');
-  const sugServ = await g.locator('.det-fila', { hasText: 'Servilletas de papel' }).locator('.sug').innerText();
+  await g.waitForSelector('.ap-local', { timeout: 8000 });
+  ok(await g.locator('.side-link.is-active').innerText() === 'Compras' && /^1 Aprobar/.test(await g.locator('.subnav-b.is-on').innerText()) && await g.locator('.grupo-prov').count() === 0, 'Compras abre en el paso 1 (por local), sin lo de proveedores');
+  ok(await g.locator('[data-accion="cargar"]').count() === 1 && await g.locator('[data-accion="borrar-todo"]').count() === 0, 'paso 1: "Cargar pedido para un local" y sin "Borrar todos los pedidos"');
+  ok(await g.locator('.ap-local').count() === 2, `un ticket por local (Umo de Ruth y Trento de Angelica), no por proveedor (${await g.locator('.ap-local').count()})`);
+  const filaUmo = g.locator(`.ap-local[data-local="${L1}"]`);
+  const filaTre = g.locator(`.ap-local[data-local="${L2}"]`);
+  const abrirTicket = async (t) => { if (await t.locator('[data-accion="abrir-local"]').count()) await t.locator('[data-accion="abrir-local"]').click(); await t.locator('.ap-tabla').waitFor(); };
+  await abrirTicket(filaUmo);
+  const txtUmo = (await filaUmo.locator('.ap-head').innerText()).replace(/\s+/g, ' ');
+  ok(/Ruth Coronel/.test(txtUmo) && /6 productos/.test(txtUmo) && /Falta proveedor/.test(txtUmo) && /Nota: Entregar antes de las 10/.test(txtUmo), 'ticket: local, encargado, productos, "Falta proveedor" y nota · ' + txtUmo);
+  ok(await filaUmo.locator('tr.ap-f').count() === 6, 'ticket: los 6 productos del pedido');
+  ok((await filaUmo.locator('.ap-g th').allTextContents()).some(x => /Barcena/.test(x)), 'ticket: agrupado por proveedor');
+  const sugServ = await filaUmo.locator('tr.ap-f', { hasText: 'Servilletas de papel' }).locator('.sug').innerText();
   ok(/Distribuidora Demo/.test(sugServ) && /como en Trento Café/.test(sugServ), 'proveedor sugerido: el mismo producto en otro local · ' + sugServ.replace(/\s+/g, ' '));
-  ok(!(await g.locator('.pt-det').innerText()).includes('$'), 'el detalle del pedido no muestra plata');
-  await shot(g, '10b-g-pedidos-detalle-pc');
-  // corregir una cantidad desde la tabla
-  const inpCer = g.getByLabel('Cantidad de Cerveza rubia lata 473 ml');
+  await shot(g, '10-g-pedidos-aprobar-pc');
+  // corregir una cantidad en el ticket
+  const inpCer = filaUmo.getByLabel('Cantidad de Cerveza rubia lata 473 ml');
   await inpCer.fill('3'); await inpCer.evaluate(el => el.blur());
   await g.waitForTimeout(700);
   ok(db.items.find(i => i.producto_id === 'p-cerveza').cantidad_pedida === 3, 'editar cantidad guarda el ítem (2 → 3)');
   await inpCer.fill('2'); await inpCer.evaluate(el => el.blur());
   await g.waitForTimeout(700);
-  // pasar un producto a otro proveedor: va a una orden nueva del mismo local, encargado y fecha
   const ordBar = db.ordenes.find(o => o.local_id === L1 && o.proveedor_id === PV.barcena);
-  await g.getByLabel('Proveedor de Mozzarella en barra').selectOption(PV.demo);
-  await g.waitForFunction(() => document.querySelector('.det-fila[data-item] select[aria-label="Proveedor de Mozzarella en barra"]')?.value !== '' );
-  await g.waitForTimeout(400);
-  const ordDemo = db.ordenes.find(o => o.local_id === L1 && o.proveedor_id === PV.demo);
-  ok(ordDemo && ordDemo.cargado_por_nombre === 'Ruth Coronel' && ordDemo.creado_en === ordBar.creado_en && db.items.find(i => i.producto_id === 'p-mozza').orden_id === ordDemo.id, 'mover un producto: orden nueva de Demo para Umo, misma encargada y fecha, con el ítem movido');
-  ok(db.items.find(i => i.producto_id === 'p-chorizo').orden_id === ordBar.id, 'el resto del pedido de Barcena queda donde estaba');
-  ok(db.productos.find(p => p.id === 'p-mozza').proveedor_id === PV.demo, 'el catálogo recuerda el proveedor nuevo');
-  ok(await g.locator('.pt-envio').count() === 2, 'sigue siendo un solo pedido de Umo en la tabla');
-  await g.getByLabel('Proveedor de Mozzarella en barra').selectOption(PV.barcena);
-  await g.waitForTimeout(600);
-  ok(ordDemo.proveedor_id === PV.barcena && db.productos.find(p => p.id === 'p-mozza').proveedor_id === PV.barcena, 'volver a Barcena: la orden entera cambia de proveedor y el catálogo también');
   // agregar un producto que el local no pidió, antes de aprobar
   const agregarEn = async (scope, buscar, nombre, cant) => {
     await scope.locator('[data-accion="agregar"]').click();
@@ -724,58 +708,79 @@ const irSec = async (pg, id) => {
     await g.locator('dialog.sheet').getByLabel('Cantidad de ' + nombre).fill(String(cant));
   };
   const nItems = db.items.length;
-  await agregarEn(filaUmo.locator('.pt-det'), 'queso', 'Queso cremoso', 2);
+  await agregarEn(filaUmo, 'queso', 'Queso cremoso', 2);
   ok(/Umo Grill · Barcena/.test(await g.locator('.ag-elegido').innerText()), 'agregar: dice a qué local y proveedor va');
   await g.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   await shot(g, '10f-g-pedidos-agregar-pc');
   await g.locator('[data-accion="agregar-confirmar"]').click();
-  await filaUmo.locator('.det-fila', { hasText: 'Queso cremoso' }).waitFor();
+  await filaUmo.locator('tr.ap-f', { hasText: 'Queso cremoso' }).waitFor();
   const itQ = db.items.find(i => i.producto_id === 'p-queso');
   ok(itQ && itQ.orden_id === ordBar.id && itQ.cantidad_pedida === 2 && db.items.length === nItems + 1, 'agregar: el queso va a la orden de Barcena de Umo con 2');
-  ok(await filaUmo.locator('.det-fila:not(.det-h)').count() === 7, 'agregar: el detalle muestra 7 productos');
+  ok(await filaUmo.locator('tr.ap-f').count() === 7, 'agregar: el ticket muestra 7 productos');
   const choIt = db.items.find(i => i.producto_id === 'p-chorizo'); const choA = choIt.cantidad_pedida;
-  await agregarEn(filaUmo.locator('.pt-det'), 'chorizo', 'Chorizo parrillero', 1);
+  await agregarEn(filaUmo, 'chorizo', 'Chorizo parrillero', 1);
   ok(/Ya pidió/.test(await g.locator('dialog.sheet').innerText()), 'agregar algo ya pedido avisa que se suma');
   await g.locator('[data-accion="agregar-confirmar"]').click();
   await g.waitForSelector('dialog.sheet', { state: 'detached' });
   await g.waitForTimeout(300);
   ok(choIt.cantidad_pedida === choA + 1 && db.items.length === nItems + 1, `agregar algo ya pedido suma a esa cantidad (${choA} → ${choIt.cantidad_pedida})`);
-  // Trento no tiene pedido a Demo: se crea una orden nueva con la misma encargada y fecha (sigue en el mismo renglón)
-  const filaTre = g.locator('.pt-envio:has([data-envio="ord-tre-1"])');
-  await filaTre.locator('.pt-fila').click();
-  await filaTre.locator('.pt-det').waitFor();
-  await agregarEn(filaTre.locator('.pt-det'), 'servill', 'Servilletas de papel', 4);
+  // Trento no tiene pedido a Demo: se crea una orden nueva con la misma encargada y fecha (sigue en el mismo ticket)
+  await abrirTicket(filaTre);
+  await agregarEn(filaTre, 'servill', 'Servilletas de papel', 4);
   await g.locator('[data-accion="agregar-confirmar"]').click();
-  await filaTre.locator('.det-fila', { hasText: 'Servilletas de papel' }).waitFor();
+  await filaTre.locator('tr.ap-f', { hasText: 'Servilletas de papel' }).waitFor();
   const ordTreDemo = db.ordenes.find(o => o.local_id === L2 && o.proveedor_id === PV.demo && o.estado === 'borrador');
   ok(ordTreDemo && ordTreDemo.cargado_por_nombre === 'Angelica' && ordTreDemo.creado_en === db.ordenes.find(o => o.id === 'ord-tre-1').creado_en
     && db.items.some(i => i.orden_id === ordTreDemo.id && i.producto_id === 'p-serv-tre' && i.cantidad_pedida === 4), 'agregar sin orden de ese proveedor: orden nueva de Demo para Trento, misma encargada y fecha');
-  ok(await g.locator('.pt-envio').count() === 2, 'sigue siendo un renglón por local');
+  ok(await g.locator('.ap-local').count() === 2, 'sigue siendo un ticket por local');
   // se deja todo como estaba para lo que sigue
   db.items = db.items.filter(i => i !== itQ && i.orden_id !== ordTreDemo.id); db.ordenes = db.ordenes.filter(o => o !== ordTreDemo); choIt.cantidad_pedida = choA;
-  await g.reload(); await g.waitForSelector('.ped-tabla');
-  // ---- Compras (por proveedor) ----
+  await g.reload(); await g.waitForSelector('.ap-local');
+  // Falta proveedor: se usa el sugerido de cada producto (servilletas de Umo y limones de Trento → Demo)
+  await abrirTicket(filaUmo);
+  await filaUmo.locator('tr.ap-f', { hasText: 'Servilletas de papel' }).locator('.sug').click();
+  await g.waitForTimeout(600);
+  await abrirTicket(filaTre);
+  const sugLim = await filaTre.locator('tr.ap-f', { hasText: 'Limones' }).locator('.sug').innerText();
+  ok(/último pedido/.test(sugLim), 'Limones de Trento: sugiere por último pedido · ' + sugLim.replace(/\s+/g, ' '));
+  await filaTre.locator('tr.ap-f', { hasText: 'Limones' }).locator('.sug').click();
+  await g.waitForTimeout(600);
+  ok(db.ordenes.filter(o => VIVAS_E2E.includes(o.estado) && o.proveedor_id === PV.demo).length === 2, 'sugeridos: servilletas y limones pasan a Distribuidora Demo');
+  ok(await g.locator('.ap-local .chip-falta').count() === 0, 'ya no falta proveedor');
+  // Aprobar cada local: lo suyo pasa a aprobado y se va al paso 2
+  for (const t of [filaTre, filaUmo]) {
+    await abrirTicket(t);
+    await t.locator('[data-accion="aprobar-local"]').click();
+    await t.waitFor({ state: 'detached' });
+  }
+  ok(db.ordenes.filter(o => [L1, L2].includes(o.local_id) && VIVAS_E2E.includes(o.estado)).every(o => o.estado === 'aprobada'), 'Aprobar <Local> aprueba todo lo del local');
+  ok(/Nada para aprobar/.test(await g.locator('#view').innerText()), 'paso 1 vacío: "Nada para aprobar"');
+  // ---- Compras paso 2 (por proveedor) ----
   await irSec(g, 'compras');
   await g.waitForSelector('.grupo-prov');
-  ok(await g.locator('.side-link.is-active').innerText() === 'Pedidos' && await g.locator('.subnav-b.is-on').innerText() === 'Armar', 'Compras: pestaña propia, abre en Armar (por proveedor)');
-  ok((await g.locator('.subnav-b').allInnerTexts()).join('|') === 'Pedidos|Armar|Recibir|Gasto', 'Compras: Pedidos · Armar · Recibir · Gasto');
+  ok(await g.locator('.side-link.is-active').innerText() === 'Compras' && /^2 Enviar/.test(await g.locator('.subnav-b.is-on').innerText()), 'Compras: paso 2 Enviar (por proveedor)');
   ok(await g.locator('.zona-pruebas').count() === 0 && await g.locator('[data-accion="cargar"]').count() === 0, 'Compras no repite Cargar ni Borrar todo');
-  ok(await g.locator('.grupo-prov').count() === 4, `Por proveedor: Barcena, Florida, Martín + Sin proveedor (${await g.locator('.grupo-prov').count()})`);
-  const sinP = g.locator('.grupo-prov[data-prov="Sin proveedor"]');
-  ok(await sinP.getByRole('button', { name: 'Enviar por WhatsApp' }).count() === 0, 'Sin proveedor: no se puede mandar');
-  const txtSin = (await sinP.innerText()).replace(/\s+/g, ' ');
-  ok(/Servilletas de papel/.test(txtSin) && /Limones/.test(txtSin) && /último pedido/.test(txtSin), 'Sin proveedor junta los dos locales y sugiere por último pedido · ' + txtSin);
+  ok(await g.locator('.grupo-prov').count() === 4, `Por proveedor: Barcena, Demo, Florida y Martín, sin tarjeta "Sin proveedor" (${await g.locator('.grupo-prov').count()})`);
   const barTxt = (await g.locator('.grupo-prov[data-prov="Barcena"]').innerText()).replace(/\s+/g, ' ');
-  ok(/Umo Grill \(Ruth Coronel\)/.test(barTxt) && /Trento Café \(Angelica\)/.test(barTxt) && /Café en grano/.test(barTxt), 'Barcena suma lo de Umo y Trento y dice quién pidió · ' + barTxt);
+  ok(/Ruth Coronel \(Umo Grill\)/.test(barTxt) && /Angelica \(Trento Café\)/.test(barTxt) && /Café en grano/.test(barTxt), 'Barcena suma lo de Umo y Trento y dice quién pidió · ' + barTxt);
   await shot(g, '10c-g-pedidos-proveedor-pc', true);
-  await sinP.locator('[data-accion="sugeridos"]').click();
-  await g.waitForSelector('.grupo-prov[data-prov="Sin proveedor"]', { state: 'detached' });
-  ok(db.ordenes.filter(o => VIVAS_E2E.includes(o.estado) && o.proveedor_id === PV.demo).length === 2, 'Usar los sugeridos: servilletas y limones pasan a Distribuidora Demo');
-  ok(await g.locator('.grupo-prov').count() === 4, 'tras asignar, quedan 4 proveedores (con Demo)');
   const martinG = await g.locator('.grupo-prov[data-prov="Martín De Ridder"]').innerText();
   ok(/Pedido mínimo \$ 100\.000/.test(martinG), 'gerencia ve el mínimo de Martín De Ridder');
-  // agregar desde la tarjeta del proveedor: se elige el local y va a ese proveedor
   const barcena = g.locator('.grupo-prov[data-prov="Barcena"]');
+  // pasar un producto a otro proveedor: va a una orden aprobada del mismo local, encargado y fecha (sigue en el paso 2)
+  await barcena.getByLabel('Pasar Mozzarella en barra a otro proveedor').selectOption(PV.demo);
+  await g.waitForSelector('.grupo-prov[data-prov="Distribuidora Demo"] .pp-fila[data-prod="p-mozza"]');
+  await g.waitForTimeout(300);
+  const ordDemo = db.ordenes.find(o => o.local_id === L1 && o.proveedor_id === PV.demo && db.items.some(i => i.orden_id === o.id && i.producto_id === 'p-mozza'));
+  ok(ordDemo && ordDemo.estado === 'aprobada' && ordDemo.cargado_por_nombre === 'Ruth Coronel' && Math.abs(new Date(ordDemo.creado_en) - new Date(ordBar.creado_en)) < 5 * 60000, 'mover un producto: va a la orden aprobada de Demo de Umo del mismo envío (misma encargada y fecha)');
+  ok(db.items.find(i => i.producto_id === 'p-chorizo').orden_id === ordBar.id, 'el resto del pedido de Barcena queda donde estaba');
+  ok(db.productos.find(p => p.id === 'p-mozza').proveedor_id === PV.demo, 'el catálogo recuerda el proveedor nuevo');
+  await g.locator('.grupo-prov[data-prov="Distribuidora Demo"]').getByLabel('Pasar Mozzarella en barra a otro proveedor').selectOption(PV.barcena);
+  await g.waitForSelector('.grupo-prov[data-prov="Barcena"] .pp-fila[data-prod="p-mozza"]');
+  await g.waitForTimeout(400);
+  const itMoz = db.items.find(i => i.producto_id === 'p-mozza');
+  ok(db.ordenes.find(o => o.id === itMoz.orden_id).proveedor_id === PV.barcena && db.ordenes.find(o => o.id === itMoz.orden_id).estado === 'aprobada' && db.productos.find(p => p.id === 'p-mozza').proveedor_id === PV.barcena, 'volver a Barcena: sigue aprobado y el catálogo también');
+  // agregar desde la tarjeta del proveedor: se elige el local y va a ese proveedor (entra aprobado)
   await barcena.locator('[data-accion="agregar"]').click();
   await g.waitForSelector('dialog.sheet .ag-hoja');
   const opLoc = await g.locator('dialog.sheet select[aria-label="Local"] option').allInnerTexts();
@@ -789,7 +794,7 @@ const irSec = async (pg, id) => {
   await g.locator('[data-accion="agregar-confirmar"]').click();
   await barcena.locator('.pp-fila', { hasText: 'Queso cremoso' }).waitFor();
   const itQ2 = db.items.find(i => i.producto_id === 'p-queso');
-  ok(itQ2 && itQ2.orden_id === ordBar.id && itQ2.cantidad_pedida === 1.5, 'tarjeta: el queso se suma al pedido de Barcena de Umo con 1,5');
+  ok(itQ2 && itQ2.orden_id === ordBar.id && itQ2.cantidad_pedida === 1.5 && ordBar.estado === 'aprobada', 'tarjeta: el queso se suma al pedido aprobado de Barcena de Umo con 1,5');
   g.once('dialog', d => d.accept());
   const inpQ = barcena.getByLabel('Cantidad de Queso cremoso para Umo Grill');
   await inpQ.fill('0'); await inpQ.evaluate(el => el.blur());
@@ -812,9 +817,9 @@ const irSec = async (pg, id) => {
   await g.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   await barcena.evaluate(el => el.scrollIntoView({ block: 'start' }));
   await shot(g, '10e-g-pedidos-destildado-pc');
-  // revisar y aprobar: sin aprobar no se manda ni se imprime; la cantidad de cada local se corrige en la tarjeta
-  ok(await barcena.locator('[data-accion="enviar"]').isDisabled() && await barcena.getByRole('button', { name: 'Imprimir' }).isDisabled(), 'sin aprobar no se puede mandar ni imprimir');
-  ok(/falta aprobar: Trento Café, Umo Grill/.test(await barcena.locator('.pp-falta-aprobar').innerText()), 'la tarjeta dice qué locales faltan aprobar');
+  // ya aprobado en el paso 1: se manda y se imprime; la cantidad de cada local se sigue corrigiendo en la tarjeta
+  ok(!(await barcena.locator('[data-accion="enviar"]').isDisabled()) && !(await barcena.getByRole('button', { name: 'Imprimir' }).isDisabled()), 'aprobado en el paso 1: se puede mandar e imprimir');
+  ok(await g.locator('.pp-falta-aprobar').count() === 0 && await g.locator('.grupo-prov [data-accion="aprobar"]').count() === 0, 'el paso 2 no pide aprobar');
   const itCho = db.items.find(i => i.producto_id === 'p-chorizo');
   const choAntes = itCho.cantidad_pedida;
   const inpCho = barcena.getByLabel('Cantidad de Chorizo parrillero para Umo Grill');
@@ -824,9 +829,7 @@ const irSec = async (pg, id) => {
   ok((await barcena.locator('.pp-fila[data-prod="p-chorizo"] .pp-cant b').innerText()).trim() === String(choAntes + 2), 'el total del producto se actualiza');
   await inpCho.fill(String(choAntes)); await inpCho.evaluate(el => el.blur());
   await g.waitForTimeout(700);
-  await barcena.locator('[data-accion="aprobar"]').click();
-  await g.waitForSelector('.grupo-prov[data-prov="Barcena"] [data-accion="enviar"]:not([disabled])');
-  ok(db.ordenes.filter(o => o.proveedor_id === PV.barcena && VIVAS_E2E.includes(o.estado)).every(o => o.estado === 'aprobada'), 'Aprobar cantidades aprueba lo de todos los locales de ese proveedor');
+  ok(db.ordenes.filter(o => o.proveedor_id === PV.barcena && VIVAS_E2E.includes(o.estado)).every(o => o.estado === 'aprobada'), 'Barcena: todo lo de los dos locales está aprobado');
   ok(await barcena.locator('.pp-loc-ok').count() > 0 && await barcena.locator('.pp-loc-inp').count() > 0, 'aprobado: muestra la tilde y la cantidad sigue editable hasta enviarlo');
   // imprimir: A4 horizontal con lo tildado; la vista previa se guarda en PDF
   await g.evaluate(() => { window.print = () => { window.__impreso = document.querySelector('.print-area').outerHTML; }; });
@@ -841,25 +844,18 @@ const irSec = async (pg, id) => {
     await g.pdf({ path: path.join(OUT, nombre + '.pdf'), preferCSSPageSize: true, printBackground: true });
     await g.evaluate(() => { document.querySelectorAll('.print-area').forEach(e => e.remove()); document.body.classList.remove('imprimiendo'); });
   };
-  for (const n of ['Martín De Ridder', 'Distribuidora Demo']) {
-    await g.locator(`.grupo-prov[data-prov="${n}"] [data-accion="aprobar"]`).click();
-    await g.waitForSelector(`.grupo-prov[data-prov="${n}"] [data-accion="enviar"]:not([disabled])`);
-  }
   await g.locator('[data-accion="imprimir-todos"]').click();
   const todos = await g.evaluate(() => window.__impreso);
-  ok((todos.match(/class="pr-prov"/g) || []).length === 3 && !/Distribuidora Florida/.test(todos), 'Imprimir todos: una hoja por proveedor aprobado (3, Florida todavía no)');
+  ok((todos.match(/class="pr-prov"/g) || []).length === 4 && /Distribuidora Florida/.test(todos), 'Imprimir todos: una hoja por proveedor aprobado (4)');
   await pdf(todos, 'impresion-todos');
   // lista larga (de prueba) para ver salto de página y numeración
   const largo = await g.evaluate((x) => { const d = document.createElement('div'); d.innerHTML = x; const tb = d.querySelector('tbody'); const base = [...tb.children]; for (let i = 0; i < 14; i++) base.forEach(r => tb.append(r.cloneNode(true))); return d.innerHTML; }, impreso);
   await pdf(largo, 'impresion-lista-larga');
   await barcena.getByLabel('Pedir Café en grano').check();
   const florida = g.locator('.grupo-prov[data-prov="Distribuidora Florida"]');
-  // aprobar
-  const a0 = db.log.length;
-  await florida.getByRole('button', { name: 'Aprobar' }).click();
-  await g.waitForTimeout(500);
-  ok(db.ordenes.find(o => o.proveedor_id === PV.florida).estado === 'aprobada', 'Aprobar pasa la orden a "aprobada"');
-  ok(db.log.slice(a0).some(l => l.m === 'PATCH' && l.t === 'ordenes_compra' && l.b.estado === 'aprobada'), 'PATCH estado aprobada');
+  // aprobado en el paso 1 (PATCH estado aprobada)
+  ok(db.ordenes.find(o => o.proveedor_id === PV.florida).estado === 'aprobada', 'Florida quedó "aprobada" desde el paso 1');
+  ok(db.log.some(l => l.m === 'PATCH' && l.t === 'ordenes_compra' && l.b.estado === 'aprobada'), 'PATCH estado aprobada');
   await shot(g, '11-g-pedidos-aprobado-pc');
   // WhatsApp
   await g.locator('.grupo-prov[data-prov="Distribuidora Florida"]').getByRole('button', { name: 'Enviar por WhatsApp' }).click();
@@ -903,19 +899,19 @@ const irSec = async (pg, id) => {
   await shot(g, '10d-g-cargar-pc');
   await g.locator('.pill').click();
   await g.waitForSelector('#rev-nombre');
-  ok(await g.locator('.side-link.is-active').innerText() === 'Pedidos', 'Cargar queda marcado dentro de Compras');
+  ok(await g.locator('.side-link.is-active').innerText() === 'Compras', 'Cargar queda marcado dentro de Compras');
   const nOrd = db.ordenes.length;
   await g.getByRole('button', { name: 'Enviar pedido' }).click();
-  await g.waitForSelector('.ped-tabla');
+  await g.waitForSelector('.ap-local');
   const nueva = db.ordenes.slice(nOrd);
   ok(nueva.length === 1 && nueva[0].local_id === L2 && nueva[0].proveedor_id === PV.barcena && nueva[0].estado === 'borrador' && nueva[0].cargado_por_nombre === 'Jacobo', 'Cargar: crea la orden del local elegido, en revisión, cargada por Jacobo ' + JSON.stringify(nueva[0]));
   ok(db.items.some(i => i.orden_id === nueva[0].id && i.producto_id === 'p-trento' && i.cantidad_pedida === 2), 'Cargar: con sus productos');
   // Recibir
   await irSec(g, 'compras');
   await g.waitForSelector('.subnav');
-  await g.locator('.subnav-b', { hasText: 'Recibir' }).click();
+  await g.locator('.subnav-b', { hasText: '3 Llega' }).click();
   await g.waitForSelector('.rec-factura');
-  ok(await g.locator('.side-link.is-active').innerText() === 'Pedidos' && await g.locator('.subnav-b.is-on').innerText() === 'Recibir', 'Recibir queda dentro de Compras');
+  ok(await g.locator('.side-link.is-active').innerText() === 'Compras' && /^3 Llega/.test(await g.locator('.subnav-b.is-on').innerText()), 'Llega (Recibir) queda dentro de Compras');
   await g.waitForSelector('.grupo-prov[data-orden]');
   ok(await g.locator('.grupo-prov').count() === 1, 'Recibir: solo órdenes enviadas');
   const precioPre = await g.getByLabel('Costo unitario de Cerveza rubia lata 473 ml').inputValue();
@@ -1313,6 +1309,9 @@ const irSec = async (pg, id) => {
   await gm.locator('#in-email').fill('jacobo@ejemplo.com');
   await gm.locator('#in-pass').fill('clave-segura');
   await gm.locator('form button[type=submit]').click();
+  // gerencia entra al Inicio; el tablero de siempre está en #/tablero
+  await gm.waitForFunction(() => location.hash === '#/inicio', null, { timeout: 10000 });
+  await gm.evaluate(() => { location.hash = '#/tablero'; });
   await gm.waitForSelector('.gh-sem'); await gm.waitForSelector('.gh-cargando', { state: 'detached' });
   await gm.waitForTimeout(400);
   await shot(gm, '16a-g-hoy-m', true);
@@ -1331,12 +1330,9 @@ const irSec = async (pg, id) => {
   await shot(gm, '16e-g-stock-metricas-m');
   await gm.locator('[data-vista="productos"]').click();
   await irSec(gm, 'pedidos');
-  await gm.waitForSelector('.ped-tabla');
+  await gm.waitForSelector('.ap-local, .empty');
   await shot(gm, '16-g-pedidos-m');
-  await gm.locator('[data-filtro="aprobados"]').click(); // lo de Trento ya quedó aprobado en la PC
-  await gm.locator('.pt-envio', { hasText: 'Angelica' }).locator('.pt-fila').click();
-  await gm.waitForSelector('.pt-det');
-  await shot(gm, '16b-g-pedidos-detalle-m');
+  ok(await gm.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'celular: paso 1 sin desborde');
   await irSec(gm, 'compras');
   await gm.waitForSelector('.grupo-prov');
   await shot(gm, '16c-g-pedidos-proveedor-m');
@@ -1354,7 +1350,8 @@ const irSec = async (pg, id) => {
   const nCafe = db.items.filter(i => i.producto_id === 'p-trento').length;
   await barM.getByRole('button', { name: 'Imprimir' }).click();
   await gm.waitForTimeout(800);
-  ok(db.items.filter(i => i.producto_id === 'p-trento').length === nCafe - 2, 'al marcar enviado, el café destildado sale de los dos pedidos de Trento');
+  ok(db.items.filter(i => i.producto_id === 'p-trento').length === nCafe - 1, 'al marcar enviado, el café destildado sale del pedido aprobado de Trento');
+  ok(db.items.some(i => i.producto_id === 'p-trento' && db.ordenes.some(o => o.id === i.orden_id && o.estado === 'borrador')), 'lo cargado después para Trento (para aprobar, paso 1) no se toca');
   ok(db.ordenes.find(o => o.id === 'ord-tre-1').estado === 'cancelada', 'la orden de Trento que quedó vacía se cancela');
   ok(db.ordenes.find(o => o.local_id === L1 && o.proveedor_id === PV.barcena && o.estado === 'enviada'), 'lo de Umo para Barcena queda enviado');
   await irMas(gm, 'catalogo');
@@ -1370,6 +1367,8 @@ const irSec = async (pg, id) => {
   await gd.locator('#in-email').fill('jacobo@ejemplo.com');
   await gd.locator('#in-pass').fill('clave-segura');
   await gd.locator('form button[type=submit]').click();
+  await gd.waitForFunction(() => location.hash === '#/inicio', null, { timeout: 10000 });
+  await gd.evaluate(() => { location.hash = '#/tablero'; });
   await gd.waitForSelector('.gh-sem'); await gd.waitForSelector('.gh-cargando', { state: 'detached' });
   await shot(gd, '51-g-hoy-pc-oscuro', true);
   await irSec(gd, 'stock');
@@ -1395,11 +1394,13 @@ const irSec = async (pg, id) => {
   });
   const pm = await nuevaPagina(cPM, 'pagos-m');
   await loginGer(pm);
+  await pm.waitForFunction(() => location.hash === '#/inicio', null, { timeout: 10000 });
+  await pm.evaluate(() => { location.hash = '#/tablero'; });
   await pm.waitForSelector('.gh-sem'); await pm.waitForSelector('.gh-cargando', { state: 'detached' });
   const barra = await pm.locator('.tabbar').evaluate(el => ({ scroll: el.scrollWidth, ancho: el.clientWidth }));
-  ok(barra.scroll <= barra.ancho + 1 && (await pm.locator('.tab').allInnerTexts()).map(x => x.trim()).join('|') === 'Hoy|Compras|Stock|Más', `celular: la barra inferior entra sin desplazarse (Hoy · Compras · Stock · Más) (${barra.scroll} ≤ ${barra.ancho})`);
+  ok(barra.scroll <= barra.ancho + 1 && (await pm.locator('.tab').allInnerTexts()).map(x => x.trim()).join('|') === 'Inicio|Stock|Compras|Costos|Más', `celular: la barra inferior entra sin desplazarse (Inicio · Stock · Compras · Costos · Más) (${barra.scroll} ≤ ${barra.ancho})`);
   await pm.locator('.tab-mas').click(); await pm.waitForSelector('.mas-link');
-  ok((await pm.locator('.mas-link .lg-n').allInnerTexts()).join('|') === 'Números|Cocina|Pagos|Catálogo|Notas' && await pm.locator('.mas-salir').count() === 1, 'celular: Más es una lista tipo Ajustes con Números, Cocina, Pagos, Catálogo, Notas y Cerrar sesión');
+  ok((await pm.locator('.mas-link .lg-n').allInnerTexts()).join('|') === 'Problemas|Locales|Tablero|Comprar por cierres|Stock y control|Números|Recetas|Pagos|Catálogo|Ajustes|Notas' && await pm.locator('.mas-salir').count() === 1, 'celular: Más es una lista tipo Ajustes (Problemas … Ajustes, Notas) y Cerrar sesión');
   await shot(pm, '50b-g-mas-m', false);
   await pm.locator('.mas-link[data-nav="pagos"]').click();
   await pm.waitForSelector('.cc-fila');
@@ -1476,7 +1477,7 @@ const irSec = async (pg, id) => {
   const cV = await nuevo({ viewport: { width: 1366, height: 900 }, colorScheme: 'light' });
   const v = await nuevaPagina(cV, 'ventas-pc');
   await loginGer(v);
-  ok(await v.locator('.sidebar .side-link').count() === 5, 'gerencia: barra lateral de 4 pestañas + Salir (Ventas y Cocina en Más)');
+  ok(await v.locator('.sidebar .side-link').count() === 6, 'gerencia: barra lateral de 5 pestañas + Salir (Ventas y Cocina en Más)');
   await irSec(v, 'resumen');
   await v.waitForSelector('.subnav-b');
   await v.locator('.subnav-b', { hasText: 'Importar' }).click();
@@ -1677,7 +1678,7 @@ const irSec = async (pg, id) => {
   const cV2 = await nuevo({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light' });
   const vm = await nuevaPagina(cV2, 'ventas-m');
   await loginGer(vm);
-  ok(await vm.locator('.tab').count() === 4 && await vm.locator('.tabbar button', { hasText: 'Salir' }).count() === 0, 'celular: barra inferior con 4 pestañas (la última, Más), sin Salir');
+  ok(await vm.locator('.tab').count() === 5 && await vm.locator('.tabbar button', { hasText: 'Salir' }).count() === 0, 'celular: barra inferior con 5 pestañas (la última, Más), sin Salir');
   await shot(vm, '31-g-barra-m');
   await irMas(vm, 'resumen');
   await vm.waitForSelector('.subnav-b');
@@ -1741,8 +1742,9 @@ const irSec = async (pg, id) => {
   const cP = await nuevo({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light' });
   const pb = await nuevaPagina(cP, 'pedidos-borrar');
   await loginGer(pb);
-  await irSec(pb, 'pedidos');
+  await pb.evaluate(() => { location.hash = '#/ajustes'; });
   await pb.waitForSelector('.zona-pruebas');
+  ok(true, 'Borrar todos los pedidos está en Más → Ajustes');
   await pb.locator('.zona-pruebas').scrollIntoViewIfNeeded();
   await shot(pb, '60-g-pedidos-zona-pruebas-m');
   await pb.locator('[data-accion="borrar-todo"]').click();
@@ -1759,7 +1761,9 @@ const irSec = async (pg, id) => {
   await siBorrar.click();
   await pb.waitForSelector('.toast >> text=Pedidos borrados');
   ok(nOrdAntes > 0 && db.ordenes.length === 0 && db.log.some(l => l.t === 'rpc/borrar_todos_los_pedidos' && l.b.p_confirmacion === 'borrar'), 'rpc borrar_todos_los_pedidos con la confirmación y sin pedidos después');
-  ok(await pb.locator('.pt-envio').count() === 0, 'la tabla de pedidos queda vacía');
+  await pb.evaluate(() => { location.hash = '#/pedidos'; });
+  await pb.waitForSelector('.empty');
+  ok(await pb.locator('.ap-local').count() === 0 && /Nada para aprobar/.test(await pb.locator('#view').innerText()), 'Compras paso 1 queda vacío');
   await shot(pb, '62-g-pedidos-vacio-m');
   await cP.close();
 

@@ -1,6 +1,6 @@
 // Gerencia · Problemas (#/decidir, se abre desde la tarjeta roja del Inicio): una bandeja con lo que necesita una decisión hoy, una tarjeta por cosa.
 //   Pedidos: "Proveedor: n locales listos" (borradores de los locales por proveedor). El monto va solo si todos los
-//     productos tienen precio cargado. Ver → Compras; Aprobar → abre ese proveedor en Compras (no aprueba con un toque).
+//     productos tienen precio cargado. Ver → Compras paso 1; Aprobar → abre el paso 1 con el ticket del primer local (no aprueba con un toque).
 //   Precio: "X subió n %" (subas de los últimos 7 días, compras-estado.js). Ver factura → Facturas; Aceptar → queda visto
 //     en este equipo (localStorage, sin tocar el servidor).
 //   Falta cierre: locales que abrieron y no cerraron (cierresDeAnoche de reposicion.js, con sus días de apertura).
@@ -10,12 +10,12 @@ import { mount, h, fmtMoney, porTexto, sumarDias, jornadaISO, lsGet, lsSet, elab
 import { ordenesPorEstado, subasDesde, hojaRango, mensajeError } from './api.js';
 import { subasRecientes } from './compras-estado.js';
 import { G, cargarG, nombreLocal } from './datos.js';
-import { esqueleto, banner, toast, tituloGrande, tarjetaDecidir, vacio } from './ui.js';
+import { esqueleto, banner, toast, tituloGrande, tarjetaDecidir, vacio, CLAVE_VER_LOCAL } from './ui.js';
 import { cierresDeAnoche } from './reposicion.js';
 
 export const CLAVE_VER_PROV = 'stock:ver-prov';
 export const claveVisto = (x) => `decidir:suba:${x.producto_id}:${x.fecha}:${x.pct}`;
-const verProveedor = (nombre) => { try { sessionStorage.setItem(CLAVE_VER_PROV, nombre); } catch (_e) { /* nada */ } };
+const verLocal = (id) => { try { sessionStorage.setItem(CLAVE_VER_LOCAL, id); } catch (_e) { /* nada */ } };
 
 export async function render(root, ctx) {
   const fecha = jornadaISO();
@@ -49,7 +49,7 @@ export async function render(root, ctx) {
     const nombres = locs.map(nombreLocal).sort(porTexto).join(', ');
     tarjetas.push(tarjetaDecidir({ rotulo: 'Pedidos', tono: 'ink', titulo: `${prov(pid)}: ${locs.length} ${locs.length === 1 ? 'local listo' : 'locales listos'}`,
       sub: monto != null ? `${nombres} · ${fmtMoney(Math.round(monto))}` : nombres, attrs: { 'data-decidir': 'pedidos', 'data-prov': pid },
-      acciones: [{ texto: 'Ver', href: '#/compras' }, { texto: 'Aprobar', principal: true, href: '#/compras', onClick: () => verProveedor(prov(pid)) }] }));
+      acciones: [{ texto: 'Ver', href: '#/pedidos' }, { texto: 'Aprobar', principal: true, href: '#/pedidos', onClick: () => verLocal(locs.slice().sort((a, b) => porTexto(nombreLocal(a), nombreLocal(b)))[0]) }] }));
   }
 
   // ---- Subas de precio (solo las que no se aceptaron en este equipo) ----

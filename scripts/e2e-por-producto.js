@@ -95,34 +95,25 @@ function datos() {
     const { c, p } = await abrir(1300, 'light', '#/por-producto');
     await p.waitForSelector('.ppr-tabla tbody tr.ppr-f');
     await p.waitForTimeout(400);
-    ok(await p.locator('.subnav-b.is-on').innerText() === 'Armar' && (await p.locator('.subnav-f').allInnerTexts()).join(',') === 'Por proveedor,Por producto' && await p.locator('.subnav-f.is-on').innerText() === 'Por producto', 'Compras → Armar con Por proveedor · Por producto');
+    ok(/^2 Enviar/.test(await p.locator('.subnav-b.is-on').innerText()) && (await p.locator('.subnav-f').allInnerTexts()).join(',') === 'Por proveedor,Por producto' && await p.locator('.subnav-f.is-on').innerText() === 'Por producto', 'Compras → 2 Enviar con Por proveedor · Por producto');
     ok(await p.locator('.tab.is-active').getAttribute('data-nav') === 'pedidos' || await p.locator('.side .is-active, [data-nav="pedidos"].is-active').count() > 0, 'queda marcada la pestaña Compras');
     const cols = (await p.locator('.ppr-tabla thead th').allInnerTexts()).map(x => x.trim()).join(',');
-    ok(cols === 'Producto,Unidad,Shopping,Trento Café,Umo Grill,Total', 'columnas: producto, unidad, un local por columna y total · ' + cols);
+    ok(cols === 'Producto,Unidad,Trento Café,Umo Grill,Total', 'columnas: producto, unidad, un local por columna y total · ' + cols);
     ok(await p.evaluate(() => getComputedStyle(document.querySelector('.ppr-tabla thead th')).position) === 'sticky', 'encabezado de la tabla fijo');
     const provs = await p.locator('.ppr-tabla tbody[data-prov]').evaluateAll(xs => xs.map(x => x.getAttribute('data-prov')));
-    ok(provs.join(',') === 'Barcena,Distribuidora Florida,Martín De Ridder,Sin proveedor', 'agrupado por proveedor (sin proveedor al final) · ' + provs.join(','));
+    ok(provs.join(',') === 'Barcena,Distribuidora Florida,Martín De Ridder', 'agrupado por proveedor, solo lo aprobado (sin el papel del Shopping) · ' + provs.join(','));
     const coca = p.locator('tbody[data-prov="Distribuidora Florida"] tr.ppr-f', { hasText: 'Coca-Cola 500 ml' });
     ok(await coca.count() === 1 && await coca.getAttribute('data-total') === '8', 'Coca-Cola de Umo (5) y Trento (3): una sola fila con total 8');
-    ok(await coca.locator(`td[data-local="${L.umo}"]`).innerText() === '5' && await coca.locator(`td[data-local="${L.tre}"]`).innerText() === '3' && await coca.locator(`td[data-local="${L.shp}"]`).innerText() === '—', 'Coca: 5 en Umo, 3 en Trento, — en el Shopping');
+    ok(await coca.locator(`td[data-local="${L.umo}"]`).innerText() === '5' && await coca.locator(`td[data-local="${L.tre}"]`).innerText() === '3' && await coca.locator(`td[data-local="${L.shp}"]`).count() === 0, 'Coca: 5 en Umo, 3 en Trento, — en el Shopping');
     ok(await p.locator('tr.ppr-f', { hasText: 'Cerveza' }).count() === 0, 'la cerveza destildada no se arma');
     ok(await p.locator('tbody[data-prov="Martín De Ridder"] tr.ppr-f').count() === 36, 'Martín De Ridder: 36 insumos');
-    ok(await p.locator('tbody[data-prov="Barcena"] tr.ppr-f').count() === 4 && await p.locator('tbody[data-prov="Barcena"] .estado').innerText() === 'Para aprobar', 'Barcena: 4 productos (3 de Umo + café de Trento), estado Para aprobar');
+    ok(await p.locator('tbody[data-prov="Barcena"] tr.ppr-f').count() === 3 && await p.locator('tbody[data-prov="Barcena"] .estado').innerText() === 'Aprobado', 'Barcena: 3 productos de Umo (el café de Trento sigue en el paso 1), estado Aprobado');
     const altos = await p.locator('.ppr-tabla tr.ppr-f').evaluateAll(xs => Math.min(...xs.map(x => x.getBoundingClientRect().height)));
     ok(altos >= 48, 'filas de al menos 48 px · ' + Math.round(altos));
     ok(!/\$/.test(await p.locator('#view').innerText()), 'sin precios');
-    ok(/43 productos · 3 locales · 4 proveedores · pedidos del 20\/11\/2026 al 22\/11\/2026/.test(await p.locator('.ppr-resumen').innerText()), 'resumen: productos, locales, proveedores y fechas · ' + await p.locator('.ppr-resumen').innerText());
+    ok(/41 productos · 2 locales · 3 proveedores · pedidos del 20\/11\/2026 al 22\/11\/2026/.test(await p.locator('.ppr-resumen').innerText()), 'resumen: productos, locales, proveedores y fechas · ' + await p.locator('.ppr-resumen').innerText());
     await shot(p, 'por-producto-pc-claro', false);
-    // Filtro por estado
-    await p.locator('.ppr-seg [data-filtro="borrador"]').click();
-    await p.waitForTimeout(200);
-    const provsB = await p.locator('.ppr-tabla tbody[data-prov]').evaluateAll(xs => xs.map(x => x.getAttribute('data-prov')));
-    ok(provsB.join(',') === 'Barcena,Sin proveedor' && await p.locator('.ppr-tabla tr.ppr-f').count() === 2, 'Para aprobar: café de Trento (Barcena) y papel del Shopping · ' + provsB.join(','));
-    await p.locator('.ppr-seg [data-filtro="aprobada"]').click();
-    await p.waitForTimeout(200);
-    ok(await p.locator('tbody[data-prov="Barcena"] tr.ppr-f').count() === 3 && await p.locator('tbody[data-prov="Sin proveedor"]').count() === 0, 'Aprobados: Barcena sin el café para aprobar, sin el Shopping');
-    await p.locator('.ppr-seg [data-filtro="todos"]').click();
-    await p.waitForTimeout(200);
+    ok(await p.locator('.ppr-seg, [data-filtro]').count() === 0, 'sin filtro de estado: solo lo aprobado');
     // Imprimir hoja de armado
     await capturarImpresion(p);
     await p.locator('[data-accion="imprimir-armado"]').click();
@@ -131,9 +122,9 @@ function datos() {
     ok(/Hoja de armado por producto/.test(html) && /<thead><tr class="pr-run">/.test(html), 'impresión: título y encabezado dentro del thead (se repite en cada hoja)');
     ok(/Responsable del armado<\/dt><dd class="pr-firma"/.test(html), 'responsable del armado: línea para firmar (no se inventa)');
     ok(/Fecha del pedido<\/dt><dd>20\/11\/2026 al 22\/11\/2026/.test(html), 'fecha del pedido: rango de las órdenes');
-    ok(/Pidieron<\/dt><dd>Marcos \(Shopping\) · Angelica \(Trento Café\) · Lucas, Maru \(Umo Grill\)/.test(html), 'pidieron: quién cargó cada pedido');
-    ok(/SPMAR S\.A\. \(Shopping\)/.test(html) && /SUMA ACTIVA S\.A\. \(Trento Café, Umo Grill\)/.test(html), 'razón social de cada local');
-    ok((html.match(/class="pr-grupo"/g) || []).length === 4 && !/\$/.test(html) && !/Cerveza/.test(html), 'impresión: 4 grupos por proveedor, sin precios, sin lo destildado');
+    ok(/Pidieron<\/dt><dd>Angelica \(Trento Café\) · Lucas, Maru \(Umo Grill\)/.test(html), 'pidieron: quién cargó cada pedido');
+    ok(!/SPMAR S\.A\./.test(html) && /SUMA ACTIVA S\.A\. \(Trento Café, Umo Grill\)/.test(html), 'razón social de cada local');
+    ok((html.match(/class="pr-grupo"/g) || []).length === 3 && !/\$/.test(html) && !/Cerveza/.test(html), 'impresión: 3 grupos por proveedor, sin precios, sin lo destildado');
     const n = paginas(path.join(PDF, 'hoja-armado.pdf'));
     ok(n >= 2, 'hoja de armado: ' + n + ' páginas A4');
     const t2 = textoPdf(path.join(PDF, 'hoja-armado.pdf'), 2);
@@ -153,7 +144,7 @@ function datos() {
     ok(await p.locator('.subnav-f.is-on').innerText() === 'Por proveedor', 'Por proveedor marcado en Armar');
     const flo = p.locator('.grupo-prov[data-prov="Distribuidora Florida"]');
     ok(/^2 de 3 productos · 2 locales$/.test(await flo.locator('.pp-sub').innerText()), 'Florida: encabezado con productos y locales · ' + await flo.locator('.pp-sub').innerText());
-    ok(await flo.locator('.pp-meta .estado').innerText() === 'Para enviar', 'Florida: estado Para enviar');
+    ok(await flo.locator('.pp-meta .estado').innerText() === 'Aprobado', 'Florida: estado Aprobado');
     const h = (await flo.locator('.pp-h').innerText()).replace(/\s+/g, ' ').trim();
     ok(/Pedir Producto Trento Café Umo Grill Total Pasar a otro proveedor/.test(h), 'Florida: columnas por local · ' + h);
     const cocaF = flo.locator('.pp-fila:not(.pp-h)', { hasText: 'Coca-Cola' });
@@ -165,21 +156,21 @@ function datos() {
     await shot(p, 'por-proveedor-pc-claro', false);
     await flo.screenshot({ path: path.join(OUT, 'por-proveedor-pc-claro-florida.png') });
     await p.locator('.grupo-prov[data-prov="Barcena"]').screenshot({ path: path.join(OUT, 'por-proveedor-pc-claro-barcena.png') });
-    // Imprimir todos: Florida y Martín (aprobados); Barcena todavía tiene un local para aprobar.
+    // Imprimir todos: Barcena, Florida y Martín (el paso 2 solo tiene lo aprobado).
     await capturarImpresion(p);
     await p.locator('[data-accion="imprimir-todos"]').click();
     await p.waitForFunction(() => !!window.__impreso);
     const html = await pdfDe(p, path.join(PDF, 'ordenes-proveedor.pdf'));
-    ok((html.match(/class="pr-prov"/g) || []).length === 2 && /Distribuidora Florida/.test(html) && /Martín De Ridder/.test(html) && !/<h1 class="pr-t">Barcena/.test(html), 'Imprimir todos: una orden por proveedor aprobado (Florida y Martín)');
+    ok((html.match(/class="pr-prov"/g) || []).length === 3 && /Distribuidora Florida/.test(html) && /Martín De Ridder/.test(html) && /Barcena/.test(html), 'Imprimir todos: una orden por proveedor aprobado (Barcena, Florida y Martín)');
     ok(/Orden de compra/.test(html) && /Aprobó<\/dt><dd class="pr-firma"/.test(html), 'orden: título y "Aprobó" para firmar');
     ok(/Facturar a SUMA ACTIVA S\.A\./.test(html) && !/Cerveza/.test(html) && !/\$/.test(html), 'orden: facturar a la razón social del local, sin lo destildado, sin precios');
     ok(/<span class="pr-cod">MR-101<\/span>/.test(html), 'orden: código del proveedor en cada producto');
     const n = paginas(path.join(PDF, 'ordenes-proveedor.pdf'));
-    ok(n >= 3, 'órdenes: ' + n + ' páginas (Florida en una, Martín empieza en hoja nueva)');
+    ok(n >= 3, 'órdenes: ' + n + ' páginas (un proveedor por hoja)');
     const t1 = textoPdf(path.join(PDF, 'ordenes-proveedor.pdf'), 1), t2 = textoPdf(path.join(PDF, 'ordenes-proveedor.pdf'), 2);
     if (t1 !== null) {
-      ok(/Distribuidora Florida/.test(t1) && !/Insumo de cocina/.test(t1) && new RegExp(`Página 1 de ${n}`).test(t1), 'página 1: solo Florida, con "Página 1 de ' + n + '"');
-      ok(/Martín De Ridder/.test(t2) && /Insumo de cocina 01/.test(t2), 'página 2: Martín arranca en hoja nueva');
+      ok(/Barcena/.test(t1) && !/Insumo de cocina/.test(t1) && new RegExp(`Página 1 de ${n}`).test(t1), 'página 1: solo Barcena, con "Página 1 de ' + n + '"');
+      ok(/Distribuidora Florida/.test(t2) && !/Barcena/.test(t2), 'página 2: Florida arranca en hoja nueva');
     }
     png(path.join(PDF, 'ordenes-proveedor.pdf'), 'ordenes-proveedor');
     await c.close();
@@ -204,7 +195,7 @@ function datos() {
       await fila.locator('.pp-otro').click();
       ok(await fila.locator('.pp-prov select').isVisible(), `${nom}: "Otro proveedor" muestra el selector`);
       await fila.locator('.pp-otro').click();
-      ok(await p.locator('.grupo-prov[data-prov="Sin proveedor"] .pp-prov select').first().isVisible(), `${nom}: sin proveedor, el selector se ve siempre`);
+      ok(await p.locator('.grupo-prov[data-prov="Sin proveedor"]').count() === 0, `${nom}: sin tarjeta "Sin proveedor" en el paso 2`);
       ok(await sinDesborde(p), `${nom}: Por proveedor sin scroll horizontal`);
     }
     await shot(p, 'por-proveedor-' + nom, ancho === 390);
