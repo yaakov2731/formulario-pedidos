@@ -1,6 +1,15 @@
 # Estado de continuidad · Pedidos Semanales
 
-Actualizado: 1 de diciembre de 2026 (Compras en tres pasos). Coordinador: Claude Code. Rama: `claude/project-thread-ratand`.
+Actualizado: 3 de diciembre de 2026 (Hacer pedido en una sola pantalla). Coordinador: Claude Code. Rama: `claude/project-thread-ratand`.
+
+## Hacer pedido en una sola pantalla (03/12/2026, rama `claude/project-thread-ratand`, sin push ni PR)
+- Pedido del dueño: "la pantalla de pedidos es confusa". Capturas antes: `/mnt/project-files/pedidos-orden/carga-antes/`; después: `/mnt/project-files/pedidos-orden/carga-despues/` (01-sugerido, 02-todo, 03-buscar, 04-revisar, 05-g-cargar, 390 px).
+- `#/pedir` ("Hacer pedido" + local) es la única pantalla: aviso de cierre en una línea, buscador fijo (busca en todo el catálogo), segmento **Sugerido** (sugerido > 0 o ya en el pedido; por defecto) · **Todo el catálogo** (si no hay nada, arranca ahí). Sin chips. Lista por proveedor ("Barcena · cierra mié"), urgentes primero; sin proveedor: "Otros (gerencia elige proveedor)". `#/pedir-prov[/<id>]` redirige a `#/pedir` (con id baja a la sección). Hoy y "Hacer pedido" de Pedidos → `#/pedir`.
+- Fila de 2 líneas: nombre en una línea (elipsis) y "Quedan 1 kg" / "Queda poco" (rojo) / "Sin conteo" (sin historial) + "· Sugerido N". `stepper` (ui.js) suma `unidad` y `compacto`: botones de 40 px iguales, caja de 80 px con la unidad ("3 kg", "unidad" → "u."), 0 = "—". Con cantidad: borde rojo y negrita. Barra "Revisar pedido · N productos" (deshabilitada en 0).
+- Revisar: lista por proveedor con el mismo control, solo el aviso "Fuera de fecha", nombre solo si falta, "Mandar pedido" (una orden borrador por proveedor) → `#/mis-pedidos`. Arreglado el reintento: se recalcula desde el pedido, `enviado.ordenes[key]` se borra al mandar bien (sin `hechos`); los ítems van en un insert (si falla no queda ninguno). Riesgo que queda: si el insert llegó pero la respuesta se perdió, el reintento duplica.
+- Borrado: `pintarProveedores`, chips "Lo de siempre"/"En mi pedido"/categorías, "Última:", pastillas urgente/semana, CSS `.pp-row*`, `.pp-caja`, `.pp-buscar`, `.pp-mandar`, `.chip-mio`.
+- Pruebas: verify-stock y verify-v2 OK; e2e-pedidos-pasos (bloque nuevo de encargado y gerencia a 390), guiado, hoy, inicio, sugerido, oculto, cierre, comprar, bulto, llego, subir-factura OK; e2e-stock 312 OK + el 404 de siempre; shopping 4, hoja 2, gasto 0 fallas (iguales o menos que en main). Fallan igual que en main: catalogo-inteligente (espera `data-sug="19"`; con el resto pasa), catalogo-grande y elaborados.
+- Próximo paso: revisar capturas con el dueño y mergear.
 
 ## Compras en tres pasos: 1 Aprobar · 2 Enviar · 3 Llega (01/12/2026, rama `claude/project-thread-ratand`, sin push ni PR)
 - Propuesta aprobada: `/mnt/project-files/pedidos-orden/propuesta.src.html`. Sin SQL: aprobar es solo `ordenes.estado` borrador → aprobada.

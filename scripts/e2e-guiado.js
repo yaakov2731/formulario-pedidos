@@ -7,8 +7,8 @@
 //    borrador; "Todo igual, confirmar apertura" guarda con UNA llamada a hoja_guardar y vuelve a Hoy (Apertura ✓ Hecho).
 // 3) Cierre guiado (#/cierre) a las 22:30: a ciegas (sin "quedaron"), vacío; los que faltan piden "Van en 0"; una sola
 //    llamada a hoja_guardar y el resultado de siempre.
-// 4) Pedir por proveedor: lista de proveedores, pantalla de uno con "Quedan N" y stepper; "Mandar pedido (n productos)"
-//    crea la orden en borrador y pasa al siguiente proveedor o a Mis pedidos.
+// 4) Hacer pedido: #/pedir-prov lleva a #/pedir; filas con "Quedan N" y control compacto; Revisar → "Mandar pedido"
+//    crea una orden borrador por proveedor y va a Mis pedidos.
 // 5) Ninguna pantalla del encargado muestra "$", precio, mínimo ni par; sin desborde a 390 px.
 // Uso: node scripts/e2e-guiado.js [carpeta-de-capturas]
 const fs = require('node:fs');
@@ -160,30 +160,30 @@ const UMO = ['coca', 'cerveza', 'limon', 'servilleta', 'chorizo', 'molleja', 'mo
     ok(await sinPlata(k.p), `${n}: resultado del cierre sin plata`);
     await k.c.close();
 
-    // ===== 4) Pedir por proveedor =====
-    const q = await abrir(ancho, db, NOCHE, '#/pedir-prov');
-    await q.p.waitForSelector('[data-prov]');
-    const provs = await q.p.locator('[data-prov] .lg-n').allInnerTexts();
-    ok(provs.length >= 2, `${n}: lista de proveedores · ${provs.join(' / ')}`);
-    await q.p.locator(`[data-prov="${PV.barcena}"]`).click();
-    await q.p.waitForSelector('.pp-row');
-    ok(await q.p.evaluate(() => location.hash) === '#/pedir-prov/' + PV.barcena, `${n}: una pantalla por proveedor`);
-    const subs = await q.p.locator('.pp-row-t small').allInnerTexts();
-    ok(subs.length > 0 && subs.every(s => /^Quedan |Sin historial todavía/.test(s)), `${n}: cada fila con "Quedan N" · ${subs.join(' / ')}`);
-    ok(await sinPlata(q.p), `${n}: pedir por proveedor sin plata, mínimo ni par`);
-    if (ancho === 390) ok(await sinDesborde(q.p), `${n}: pedir por proveedor sin desborde`);
-    const fila = q.p.locator('.pp-row').first();
+    // ===== 4) Hacer pedido: #/pedir-prov (acceso viejo) lleva a la pantalla única #/pedir =====
+    const q = await abrir(ancho, db, NOCHE, '#/pedir-prov/' + PV.barcena);
+    await q.p.waitForFunction(() => location.hash === '#/pedir' && document.querySelector('.prod[data-id]'), null, { timeout: 15000 }).catch(() => {});
+    ok(await q.p.evaluate(() => location.hash) === '#/pedir', `${n}: #/pedir-prov/<id> lleva a #/pedir`);
+    const provs = await q.p.locator('.pv-t').evaluateAll(xs => xs.map(x => x.dataset.prov));
+    ok(provs.includes('Barcena'), `${n}: agrupado por proveedor · ${provs.join(' / ')}`);
+    const subs = await q.p.locator('.prod-fila .prod-m').allInnerTexts();
+    ok(subs.length > 0 && subs.every(s => /^(Quedan |Queda poco|Sin conteo)/.test(s.trim())), `${n}: cada fila con "Quedan N" · ${subs.join(' / ')}`);
+    ok(await sinPlata(q.p), `${n}: Hacer pedido sin plata, mínimo ni par`);
+    if (ancho === 390) ok(await sinDesborde(q.p), `${n}: Hacer pedido sin desborde`);
+    const fila = q.p.locator(`.pv-t[data-pid="${PV.barcena}"] ~ .prod`).first();
     await fila.locator('.step-btn').last().click();
-    const btnTx = await txt(q.p, '[data-accion="mandar"]');
-    ok(/^Mandar pedido \(\d+ productos?\)$/.test(btnTx), `${n}: "${btnTx}"`);
-    ok(await q.p.locator('[data-accion="buscar-otro"]').getAttribute('href') === '#/pedir', `${n}: "Buscar otro producto" lleva a Pedir`);
+    const btnTx = (await txt(q.p, '.pill')).trim();
+    ok(/^Revisar pedido · \d+ productos?$/.test(btnTx), `${n}: "${btnTx}"`);
+    await q.p.locator('.pill').click();
+    await q.p.waitForSelector('[data-accion="mandar"]');
+    ok(await sinPlata(q.p), `${n}: Revisar sin plata`);
     const posts = db.posts.length;
     await q.p.locator('[data-accion="mandar"]').click();
-    await q.p.waitForFunction(() => !/pedir-prov\/prv-barcena$/.test(location.hash));
-    const orden = db.posts.slice(posts).find(x => x.t === 'ordenes_compra');
-    ok(orden && orden.b.estado === 'borrador' && orden.b.proveedor_id === PV.barcena && orden.b.cargado_por_nombre === 'Lucas', `${n}: crea la orden de Barcena en borrador a nombre de Lucas`);
+    await q.p.waitForFunction(() => /mis-pedidos/.test(location.hash), null, { timeout: 10000 }).catch(() => {});
+    const orden = db.posts.slice(posts).find(x => x.t === 'ordenes_compra' && x.b.proveedor_id === PV.barcena);
+    ok(orden && orden.b.estado === 'borrador' && orden.b.cargado_por_nombre === 'Lucas', `${n}: crea la orden de Barcena en borrador a nombre de Lucas`);
     ok(db.posts.slice(posts).some(x => x.t === 'orden_items'), `${n}: con sus productos`);
-    ok(/#\/(pedir-prov\/.+|mis-pedidos)$/.test(await q.p.evaluate(() => location.hash)), `${n}: sigue con otro proveedor o Mis pedidos · ${await q.p.evaluate(() => location.hash)}`);
+    ok(/#\/mis-pedidos$/.test(await q.p.evaluate(() => location.hash)), `${n}: termina en Mis pedidos · ${await q.p.evaluate(() => location.hash)}`);
     // Rutas viejas siguen cargando.
     for (const r of ['hoja', 'pedir', 'revisar', 'contar', 'stock', 'lugares', 'elaborados', 'mis-pedidos', 'mas']) {
       await q.p.evaluate((x) => { location.hash = '#/' + x; }, r);

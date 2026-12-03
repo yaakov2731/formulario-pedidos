@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Prueba de punta a punta (manual, no corre en CI) del catálogo inteligente en Pedir: "Lo de siempre" (lo más pedido por el
-// local), búsqueda que perdona errores de tipeo ("chorzio", "muzarela", "cocacola"), lo más usado primero entre parecidos,
+// Prueba de punta a punta (manual, no corre en CI) del catálogo inteligente en Pedir: Sugerido sin chips (lo más pedido
+// sale en los atajos del buscador), búsqueda que perdona errores de tipeo ("chorzio", "muzarela", "cocacola"), lo más usado primero entre parecidos,
 // atajos al tocar el buscador vacío y uso anotado en el celular. API de Supabase mockeada, reloj fijo (lunes 10 h).
 // Uso: node scripts/e2e-catalogo-inteligente.js [carpeta-de-capturas]   (SIN_FUENTES=1 para no bajar la letra Geist)
 const http = require('node:http');
@@ -198,19 +198,14 @@ const valor = (p, id) => p.locator(`.prod[data-id="${id}"] .step-val`).inputValu
     const db = base();
     const { c, p } = await abrir(ancho, U_ENC, db, '#/pedir');
     await conSugerido(p);
-    await p.waitForSelector('.chip-frec');
     if (ancho === 390) {
-      // 1) Lo de siempre: lo más pedido por el local, de más a menos.
-      await p.locator('.chip-frec').click(); await p.waitForTimeout(200);
-      const top = await nombres(p);
-      ok(top[0] === 'Chorizo parrillero' && top.includes('Puré de tomate') && top.includes('Muzzarella'), 'Lo de siempre: primero lo que más pide el local · ' + top.join(', '));
-      ok(!top.includes('Agua sin gas 500 ml') && !top.includes('Coca Cola 1,5 L'), 'Lo de siempre: no muestra lo que nunca se pidió');
-      ok(/Última: 12 kg/.test(await p.locator('.prod[data-id="chorizo"] .prod-uso').innerText()), 'cada producto dice cuánto se pidió la última vez');
+      // 1) Sugerido: sin chips ("Lo de siempre" pasó a los atajos del buscador) ni "Última: …" en las filas.
+      ok(await p.locator('.chip, .chip-frec').count() === 0 && await p.locator('.seg-pedir .seg-b.is-on').getAttribute('data-modo') === 'sug', 'arranca en Sugerido, sin chips');
+      ok(!/Última:/.test(await p.locator('#lista-prod').innerText()), 'las filas no repiten "Última: …"');
       const txt = await p.locator('#view').innerText();
       ok(!/\$|precio|costo|m[ií]nimo|\bpar\b/i.test(txt), 'encargado: sin precios, mínimo ni par');
-      await shot(p, 'lo-de-siempre-390');
-      // 2) Errores de tipeo.
-      await p.locator('.chip[data-cat="todas"]').click();
+      await shot(p, 'sugerido-390');
+      // 2) Errores de tipeo (busca en todo el catálogo).
       await buscarTxt(p, 'chorzio');
       let r = await nombres(p);
       ok(r[0] === 'Chorizo parrillero', '"chorzio" encuentra Chorizo parrillero · ' + r.join(', '));

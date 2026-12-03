@@ -134,8 +134,7 @@ const nombres = async (p) => p.locator('#view .prod .prod-n').allInnerTexts();
   let n = await nombres(e);
   ok(n.length === 7, 'Pedir muestra solo lo frecuente (3 de siempre + 4 del mayorista) · ' + n.length);
   ok(!n.some(x => /Abrochadora|llavero|Bobina kraft|Cenicero/.test(x)), 'lo oculto no aparece en la lista');
-  const chips = await e.locator('.chips .chip').allInnerTexts();
-  ok(!chips.includes('Librería y varios') && !chips.includes('Servilletas y rollos de papel') && chips.includes('Bandejas'), 'las categorías solo de ocultos no aparecen como chip · ' + chips.join(', '));
+  ok(await e.locator('.chip').count() === 0 && await e.locator('.seg-pedir .seg-b.is-on').getAttribute('data-modo') === 'todo', 'sin chips de categoría; sin sugerido arranca en Todo el catálogo');
   ok(/Hay 5 productos más/.test(await e.locator('.mas-buscar').innerText()), 'aviso: hay 5 productos más, buscalos');
   ok(!(await e.locator('#view').innerText()).includes('$'), 'el encargado no ve precios');
   await shot(e, '01-pedir-frecuentes-m');
@@ -151,11 +150,11 @@ const nombres = async (p) => p.locator('#view .prod .prod-n').allInnerTexts();
   await e.waitForTimeout(300);
   n = await nombres(e);
   ok(n.some(x => /Abrochadora/.test(x)) && n.length === 8, 'lo oculto que ya está en el pedido queda a la vista');
-  await e.locator('.chip-mio').click();
-  ok((await nombres(e)).some(x => /Abrochadora/.test(x)), 'En mi pedido lo muestra');
+  await e.locator('.seg-pedir .seg-b[data-modo="sug"]').click();
+  ok((await nombres(e)).some(x => /Abrochadora/.test(x)), 'Sugerido (lo que está en el pedido) lo muestra');
   await cE.close();
 
-  // ===== Encargado · iPhone: con una categoría elegida la búsqueda queda dentro de ella =====
+  // ===== Encargado · iPhone: la búsqueda recorre todo el catálogo (no hay categorías) =====
   const verdu = [prod('Tomate redondo', 'Verdulería'), prod('Tomate cherry', 'Verdulería'), prod('Lechuga', 'Verdulería'),
     ds('PURE', 'Puré de tomate x 520 g', 'Almacén', true), ds('TOMPEL', 'Tomate perita pelado lata', 'Almacén', true)];
   db.productos.push(...verdu);
@@ -165,22 +164,10 @@ const nombres = async (p) => p.locator('#view .prod .prod-n').allInnerTexts();
   await vv.fill('#buscar', 'tomate');
   await vv.waitForTimeout(500);
   n = await nombres(vv);
-  ok(n.length === 4 && n.some(x => /Puré/.test(x)), 'en Todas, "tomate" busca en todo el catálogo · ' + n.join(' | '));
+  ok(n.length === 4 && n.some(x => /Puré/.test(x)), '"tomate" busca en todo el catálogo, también lo oculto · ' + n.join(' | '));
   ok(/^Tomate/.test(n[0]) && /^Tomate/.test(n[1]) && /^Tomate/.test(n[2]), 'primero lo que empieza con lo buscado · ' + n.join(' | '));
-  await vv.locator('.chips .chip', { hasText: 'Verdulería' }).click();
-  await vv.waitForTimeout(500);
-  n = await nombres(vv);
-  ok(await vv.inputValue('#buscar') === 'tomate', 'al elegir Verdulería se mantiene lo buscado');
-  ok(n.length === 2 && n.every(x => /^Tomate (redondo|cherry)$/.test(x)), 'en Verdulería "tomate" trae solo verdura, sin puré ni lata · ' + n.join(' | '));
-  ok(/en Verdulería/.test(await vv.locator('.busca-n').innerText()) && /Buscar en Verdulería/.test(await vv.getAttribute('#buscar', 'placeholder')), 'avisa que busca dentro de Verdulería');
-  await shot(vv, '05-pedir-verduleria-tomate-m');
-  await vv.fill('#buscar', 'puré');
-  await vv.waitForTimeout(500);
-  ok(await vv.locator('#view .prod').count() === 0 && /No hay "puré" en Verdulería/.test(await vv.locator('#view').innerText()), 'sin resultados en la categoría lo dice');
-  await vv.getByRole('button', { name: 'Buscar en todas las categorías' }).click();
-  await vv.waitForTimeout(500);
-  n = await nombres(vv);
-  ok(n.length === 1 && /Puré/.test(n[0]), 'el botón busca en todas las categorías · ' + n.join(' | '));
+  ok(/4 productos/.test(await vv.locator('.busca-n').innerText()), 'cuenta lo encontrado');
+  await shot(vv, '05-pedir-buscar-tomate-m');
   await cV2.close();
   for (const p of verdu) db.productos.splice(db.productos.indexOf(p), 1);
 
