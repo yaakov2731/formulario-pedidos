@@ -78,19 +78,25 @@ export function toast(texto, tipo = 'info', { accion, onAccion, ms } = {}) {
 export const avisoDeshacer = (texto, onDeshacer, ms = 5000) => toast(texto, 'info', { accion: 'Deshacer', onAccion: onDeshacer, ms });
 
 // Stepper −/+ con campo numérico. onChange(valor|null).
-export function stepper({ value = 0, label, paso = 1, onChange, max = 99999 }) {
-  const inp = h('input', { class: 'step-val num', type: 'text', inputmode: 'decimal', 'aria-label': label || 'Cantidad', value: value ? fmtNum(value, 3) : '0' });
-  const menos = h('button', { class: 'step-btn', type: 'button', 'aria-label': 'Menos · ' + (label || 'cantidad') }, icon('menos', 18));
-  const mas = h('button', { class: 'step-btn', type: 'button', 'aria-label': 'Más · ' + (label || 'cantidad') }, icon('mas', 18));
-  const el = h('div', { class: 'stepper' }, menos, inp, mas);
+// { unidad }: texto (o función de la cantidad) que se ve dentro de la caja, al lado del número ("3 kg").
+// { compacto }: el 0 se ve vacío con "—" en gris (un solo estado para "nada"); botones chicos y del mismo color.
+export function stepper({ value = 0, label, paso = 1, onChange, max = 99999, unidad = null, compacto = false }) {
+  const txt = (n) => (n ? fmtNum(n, 3) : (compacto ? '' : '0'));
+  const inp = h('input', { class: 'step-val num', type: 'text', inputmode: 'decimal', 'aria-label': label || 'Cantidad', value: txt(value || 0), placeholder: compacto ? '—' : null });
+  const menos = h('button', { class: 'step-btn', type: 'button', 'aria-label': 'Menos · ' + (label || 'cantidad') }, icon('menos', compacto ? 16 : 18));
+  const mas = h('button', { class: 'step-btn', type: 'button', 'aria-label': 'Más · ' + (label || 'cantidad') }, icon('mas', compacto ? 16 : 18));
+  const u = unidad ? h('span', { class: 'step-u', 'aria-hidden': 'true' }) : null;
+  const uTexto = (n) => { if (u) u.textContent = typeof unidad === 'function' ? unidad(n) : unidad; };
+  const centro = u ? h('label', { class: 'step-caja' }, inp, u) : inp;
+  const el = h('div', { class: 'stepper' + (compacto ? ' st-compacto' : '') + (u ? ' st-con-u' : '') }, menos, centro, mas);
   let v = value || 0;
   const set = (n, emitir = true) => {
     n = Math.min(max, Math.max(0, Math.round(n * 1000) / 1000));
-    v = n; inp.value = fmtNum(n, 3) || '0';
-    el.classList.toggle('is-on', n > 0);
+    v = n; inp.value = txt(n);
+    el.classList.toggle('is-on', n > 0); uTexto(n);
     if (emitir && onChange) onChange(n);
   };
-  el.classList.toggle('is-on', v > 0);
+  el.classList.toggle('is-on', v > 0); uTexto(v);
   menos.addEventListener('click', () => set(v - paso));
   mas.addEventListener('click', () => set(v + paso));
   inp.addEventListener('focus', () => inp.select());
