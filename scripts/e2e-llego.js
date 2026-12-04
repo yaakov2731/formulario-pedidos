@@ -155,7 +155,7 @@ function montarApi(ctx, db, { sin0034 = false, fallaUnaVez = false } = {}) {
       let n = 0; for (const o of db.ordenes) if ((b.p_ids || []).includes(o.id) && o.estado === 'enviada') { o.estado = 'recibida'; for (const i of o.orden_items) if (!i.excluido) i.cantidad_recibida = i.cantidad_pedida; n++; }
       return json(n);
     }
-    if (['stock_actual', 'producciones', 'notas', 'conteos', 'precios', 'facturas_locales', 'facturas_pendientes', 'destinos', 'recepciones'].includes(t)) return json([]);
+    if (['stock_actual', 'producciones', 'notas', 'mensajes', 'conteos', 'precios', 'facturas_locales', 'facturas_pendientes', 'destinos', 'recepciones'].includes(t)) return json([]);
     if (t === 'rpc/tablero') return json(null);
     errores.push('mock: ruta no prevista ' + req.method() + ' ' + u.pathname + ' (' + rol + ')');
     return json({ message: 'mock: ruta no prevista ' + t }, 404);
