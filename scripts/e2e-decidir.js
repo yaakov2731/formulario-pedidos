@@ -130,14 +130,14 @@ function datos() {
     await p.keyboard.press('Escape');
 
     // ===== 4) Más y rutas viejas =====
-    for (const r of ['inicio', 'costos', 'decidir', 'semaforo', 'tablero', 'hay', 'comprar', 'stock', 'resumen', 'recetas', 'pagos', 'catalogo', 'ajustes', 'notas', 'compras', 'pedidos', 'perdida', 'control', 'mas']) {
+    for (const r of ['inicio', 'costos', 'decidir', 'semaforo', 'tablero', 'hay', 'comprar', 'stock', 'resumen', 'recetas', 'pagos', 'catalogo', 'ajustes', 'mensajes', 'compras', 'pedidos', 'perdida', 'control', 'mas']) {
       await p.evaluate((x) => { location.hash = '#/' + x; }, r);
       await p.waitForTimeout(500);
       const v = await p.locator('#view').innerText().catch(() => '');
       ok(await p.evaluate((x) => location.hash === '#/' + x, r) && !/No se pudo cargar/.test(v), `${n}: #/${r} carga`);
     }
     const mas = await p.locator('#view .lg-fila .lg-n').allInnerTexts();
-    ok(['Problemas', 'Locales', 'Tablero', 'Comprar por cierres', 'Stock y control', 'Números', 'Recetas', 'Pagos', 'Catálogo', 'Ajustes', 'Notas'].every(x => mas.includes(x)) && !mas.includes('Compras'), `${n}: Más con todo · ${mas.join(' / ')}`);
+    ok(['Problemas', 'Locales', 'Tablero', 'Comprar por cierres', 'Stock y control', 'Números', 'Recetas', 'Pagos', 'Catálogo', 'Ajustes', 'Mensajes'].every(x => mas.includes(x)) && !mas.includes('Compras'), `${n}: Más con todo · ${mas.join(' / ')}`);
     await c.close();
   }
   await browser.close(); srv.close();

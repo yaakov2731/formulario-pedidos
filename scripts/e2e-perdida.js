@@ -117,7 +117,7 @@ function montarApi(ctx, db) {
     if (t === 'ordenes_compra') return json([]);
     if (t === 'facturas_pendientes') return rol === 'gerencia' ? json([]) : json({ code: '42501', message: 'permission denied' }, 403);
     if (t === 'rpc/tablero') return rol === 'gerencia' ? json({ actual: { ventas: 3200000, compras: 1500000, cmv: 1000000, margen: 2200000, margen_pct: 68.7 }, anterior: {}, pendientes: { sin_precio: { n: 0 } } }) : json({ code: '42501', message: 'permission denied' }, 403);
-    if (t === 'notas' || t === 'conteos' || t === 'precios') return json([]);
+    if (t === 'notas' || t === 'mensajes' || t === 'conteos' || t === 'precios') return json([]);
     errores.push('mock: ruta no prevista ' + req.method() + ' ' + u.pathname + ' (' + rol + ')');
     return json({ message: 'mock: ruta no prevista ' + t }, 404);
   });

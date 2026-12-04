@@ -388,6 +388,7 @@ async function montarApi(ctx) {
     if (t === 'precios' && req.method() === 'GET') return json([]); // historial de precios (subas): vacío en este mock
     if (t === 'facturas_locales' && req.method() === 'GET') return json([]);
     if (t === 'conteos' && req.method() === 'GET') return json([]);
+    if (t === 'mensajes') return json([]);
     return json({ message: 'mock: ruta no prevista ' + req.method() + ' ' + t }, 404);
   });
 }
@@ -551,7 +552,7 @@ const irSec = async (pg, id) => {
   // Más: lista tipo Ajustes con Facturas y Notas, quién entró y Cerrar sesión.
   await e.locator('.tab[data-nav="mas"]').click();
   await e.waitForSelector('.mas-link');
-  ok((await e.locator('.mas-link .lg-n').allInnerTexts()).map(x => x.trim()).join('|') === 'Hoja del día|Facturas|Notas' && await e.locator('.mas-salir').count() === 1, 'Más del encargado: la hoja, Facturas, Notas y Cerrar sesión');
+  ok((await e.locator('.mas-link .lg-n').allInnerTexts()).map(x => x.trim()).join('|') === 'Hoja del día|Mensajes|Facturas' && await e.locator('.mas-salir').count() === 1, 'Más del encargado: la hoja, Mensajes, Facturas y Cerrar sesión');
   ok(await e.locator('.tab-mas.is-active').count() === 1, 'Más queda marcado');
   await e.goto(BASE + '#/catalogo');
   await e.waitForSelector('.hoy-turno, .empty');
@@ -1390,7 +1391,7 @@ const irSec = async (pg, id) => {
   const barra = await pm.locator('.tabbar').evaluate(el => ({ scroll: el.scrollWidth, ancho: el.clientWidth }));
   ok(barra.scroll <= barra.ancho + 1 && (await pm.locator('.tab').allInnerTexts()).map(x => x.trim()).join('|') === 'Inicio|Stock|Compras|Costos|Más', `celular: la barra inferior entra sin desplazarse (Inicio · Stock · Compras · Costos · Más) (${barra.scroll} ≤ ${barra.ancho})`);
   await pm.locator('.tab-mas').click(); await pm.waitForSelector('.mas-link');
-  ok((await pm.locator('.mas-link .lg-n').allInnerTexts()).join('|') === 'Problemas|Locales|Tablero|Comprar por cierres|Stock y control|Números|Recetas|Pagos|Catálogo|Ajustes|Notas' && await pm.locator('.mas-salir').count() === 1, 'celular: Más es una lista tipo Ajustes (Problemas … Ajustes, Notas) y Cerrar sesión');
+  ok((await pm.locator('.mas-link .lg-n').allInnerTexts()).join('|') === 'Problemas|Locales|Tablero|Comprar por cierres|Stock y control|Números|Recetas|Pagos|Catálogo|Mensajes|Ajustes' && await pm.locator('.mas-salir').count() === 1, 'celular: Más es una lista tipo Ajustes (Problemas … Mensajes, Ajustes) y Cerrar sesión');
   await shot(pm, '50b-g-mas-m', false);
   await pm.locator('.mas-link[data-nav="pagos"]').click();
   await pm.waitForSelector('.cc-fila');

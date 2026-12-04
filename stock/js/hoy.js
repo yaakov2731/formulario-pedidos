@@ -136,7 +136,7 @@ export async function render(root, ctx) {
   const principal = actual && actual.pend[0];
   const accesos = [];
   if (!shopping) accesos.push(['elaborados', 'Elaborados', 'Lo que se hizo en la cocina']);
-  accesos.push(['notas', 'Notas', 'Avisos para gerencia']);
+  accesos.push(['mensajes', 'Mensajes', 'Chat con gerencia']);
   const cajas = de3.map(m => {
     const items = [
       ...m.hech.map(x => ({ titulo: x.texto, sub: x.sub, hecho: true, attrs: { 'data-hecho': x.texto } })),

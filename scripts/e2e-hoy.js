@@ -106,7 +106,7 @@ function montarApi(ctx, db) {
     }
     if (t === 'facturas_pendientes') return rol === 'gerencia' ? json(filtro(db.facturas, q)) : json({ code: '42501', message: 'permission denied' }, 403);
     if (t === 'rpc/tablero') return rol === 'gerencia' ? json(db.tablero) : json({ code: '42501', message: 'permission denied' }, 403);
-    if (t === 'notas' || t === 'conteos') return json([]);
+    if (t === 'notas' || t === 'mensajes' || t === 'conteos') return json([]);
     if (t === 'precios') return json([]); // historial de precios: sin subas en este mock (la sección no aparece)
     errores.push('mock: ruta no prevista ' + req.method() + ' ' + u.pathname + (rol ? ' (' + rol + ')' : ''));
     return json({ message: 'mock: ruta no prevista ' + t }, 404);
@@ -169,7 +169,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
       ok(await p.locator('[data-principal]').getAttribute('data-principal') === 'cerrar' && /is-main/.test(await p.locator('[data-principal]').getAttribute('class')) && await p.locator('[data-principal]').getAttribute('href') === '#/cierre', 'encargado: botón grande con la primera tarea del momento actual (Cerrar el día → #/cierre)');
       ok(await p.locator('[data-tarea="cerrar"]').getAttribute('href') === '#/cierre' && await p.locator('[data-tarea="pedir"]').getAttribute('href') === '#/pedir', 'encargado: Cerrar → #/cierre, Pedir → #/pedir');
       ok(/^Abrir el local 10:05 · 1 de \d+/i.test((await texto(p, '[data-hecho]')).join(' ')) && await p.locator('.ct-i.is-hecho .ct-tilde svg').count() === 1, 'encargado: lo hecho queda tildado en su caja, con la hora y n de n · ' + (await texto(p, '[data-hecho]')).join(' '));
-      ok((await texto(p, '[data-acceso]')).map(t => t.split(' ')[0]).join('|').toLowerCase() === 'elaborados|notas', 'encargado: Servicio con accesos a Elaborados y Notas');
+      ok((await texto(p, '[data-acceso]')).map(t => t.split(' ')[0]).join('|').toLowerCase() === 'elaborados|mensajes', 'encargado: Servicio con accesos a Elaborados y Mensajes');
       ok(!/\$|precio|costo|m[ií]nimo|\bpar\b|merma/i.test(await p.locator('#view').innerText()), 'encargado: sin plata, mínimo, par ni merma');
       ok((await texto(p, '.tabbar .tab')).join('|').toLowerCase() === 'hoy|pedidos|más', 'encargado: barra Hoy · Pedidos · Más');
       ok(await sinDesborde(p), 'encargado 390: sin desbordes ni texto cortado');
@@ -185,7 +185,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
       await p.waitForSelector('.hoy-turno');
       ok(await p.locator('.hoy-top').count() === 1 && await p.locator('.tab.is-active').textContent() === 'Hoy', '"‹ Hoy" vuelve a Hoy');
       await p.locator('.tab[data-nav="mas"]').click(); await p.waitForSelector('.mas-link');
-      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Hoja del día|Facturas|Notas', 'encargado: Más con la hoja, Facturas y Notas (pedir está en Pedidos) · ' + (await texto(p, '.mas-link .lg-n')).join('|'));
+      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Hoja del día|Mensajes|Facturas', 'encargado: Más con la hoja, Mensajes y Facturas (pedir está en Pedidos) · ' + (await texto(p, '.mas-link .lg-n')).join('|'));
       await shot(p, 'mas-encargado-390');
       await p.goto(BASE + '#/mis-pedidos'); await p.waitForSelector('.ped, .empty');
       ok(await p.locator('.tab.is-active').textContent() === 'Pedidos', '#/mis-pedidos es su pestaña (Pedidos)');
@@ -216,7 +216,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
       ok(await sinDesborde(p), 'Shopping 390: sin desbordes');
       await shot(p, 'hoy-shopping-390');
       await p.locator('.tab[data-nav="mas"]').click(); await p.waitForSelector('.mas-link');
-      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Hoja del depósito|Retiros|Facturas|Notas', 'Shopping: Más con la hoja del depósito, Retiros, Facturas y Notas');
+      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Hoja del depósito|Retiros|Mensajes|Facturas', 'Shopping: Más con la hoja del depósito, Retiros, Mensajes y Facturas');
       await p.goto(BASE + '#/elaborados'); await p.waitForFunction(() => location.hash === '#/hoy');
       ok(true, 'Shopping: #/elaborados lleva a Hoy');
     } else {
@@ -270,7 +270,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
       await p.locator('#scroller').evaluate(el => el.scrollTo(0, 0));
       // Más
       await p.locator('.tab[data-nav="mas"]').click(); await p.waitForSelector('.mas-link');
-      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Problemas|Locales|Tablero|Comprar por cierres|Stock y control|Números|Recetas|Pagos|Catálogo|Ajustes|Notas', 'gerencia: Más con Problemas, Locales, Tablero, Comprar por cierres, Stock y control, Números, Recetas, Pagos, Catálogo, Ajustes y Notas · ' + (await texto(p, '.mas-link .lg-n')).join('|'));
+      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Problemas|Locales|Tablero|Comprar por cierres|Stock y control|Números|Recetas|Pagos|Catálogo|Mensajes|Ajustes', 'gerencia: Más con Problemas, Locales, Tablero, Comprar por cierres, Stock y control, Números, Recetas, Pagos, Catálogo, Mensajes y Ajustes · ' + (await texto(p, '.mas-link .lg-n')).join('|'));
       ok(await sinDesborde(p), 'Más 390: sin desbordes');
       await shot(p, 'mas-gerencia-390');
       await p.goto(BASE + '#/hoy'); await p.waitForFunction(() => location.hash === '#/inicio');

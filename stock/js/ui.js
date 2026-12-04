@@ -13,6 +13,7 @@ const P = {
   menu: 'M5 12h.01M12 12h.01M19 12h.01',
   menos: 'M5 12h14',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  chat: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4.5 3.5V17H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 10h8M8 13h5',
   recibir: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
   stock: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   catalogo: 'M3 12l9-9h8a1 1 0 0 1 1 1v8l-9 9-9-9zM16 8h.01',

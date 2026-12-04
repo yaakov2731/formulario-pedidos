@@ -141,7 +141,7 @@ function montarApi(ctx, db) {
       db.posts.push({ t, b: arr }); return route.fulfill({ status: 201, headers: cors, body: '' });
     }
     if (t === 'ordenes_compra') return json(filtro(db.ordenes.filter(mio), q).map(o => ({ ...o, orden_items: o.orden_items || [] })));
-    if (t === 'notas' || t === 'conteos') return json([]);
+    if (t === 'notas' || t === 'mensajes' || t === 'conteos') return json([]);
     if (t === 'rpc/buscar_productos') return json([]);
     errores.push('mock: ruta no prevista ' + req.method() + ' ' + u.pathname + ' (' + rol + ')');
     return json({ message: 'mock: ruta no prevista ' + t }, 404);

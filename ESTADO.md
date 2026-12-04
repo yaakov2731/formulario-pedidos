@@ -1,6 +1,14 @@
 # Estado de continuidad · Pedidos Semanales
 
-Actualizado: 3 de diciembre de 2026 (Hacer pedido en una sola pantalla). Coordinador: Claude Code. Rama: `claude/project-thread-ratand`.
+Actualizado: 4 de diciembre de 2026 (Mensajes con tildes). Coordinador: Claude Code. Rama: `claude/project-thread-2jmq2x`.
+
+## Mensajes con tildes, reemplazan a Notas (04/12/2026, rama `claude/project-thread-2jmq2x`)
+- Pedido del dueño: Notas como WhatsApp, con tildes de leído y que salga como pop-up para motivar al equipo.
+- SQL `supabase/migrations/0035_mensajes.sql` (idempotente): tablas `mensajes` (local_id null = a todos) y `mensaje_lecturas` (por local: entregado_en, leido_en, leido_por), RLS por local, `marcar_mensajes(ids, 'entregado'|'leido', quien)` y `locales_con_encargado()`. En Supabase ya están creadas las 2 tablas con RLS (sin políticas: nadie lee todavía); **falta que el dueño pegue el 0035 completo** (políticas y funciones; el conector pide confirmación por los `drop policy` y no le llega).
+- App: `stock/js/mensajes.js` (gerencia: lista de chats "Todos los locales" + un chat por local con encargado, sin leer, info de quién leyó; encargado: un chat con gerencia), `mensajes-estado.js` (tildes, probado en verify-stock), `mensajes-aviso.js` (al encargado le salta el aviso al abrir/volver a la app y cada 90 s; sin cruz ni Escape; "Leído" guarda el nombre del login; gerencia: punto verde en Más y toast "Ver"). `#/notas` → `#/mensajes`. Se borraron `notas.js`, `e2e-notas.js` y su CSS; la tabla `notas` (4 filas) queda sin tocar.
+- Pruebas: verify-mensajes (pglite) 22 OK, verify-stock y verify-v2 OK, e2e-mensajes (nuevo) todo OK; hoy, decidir, inicio, guiado, llego, perdida, pedidos-pasos, sugerido OK (mocks con `mensajes`).
+- Capturas: `/mnt/project-files/mensajes/capturas/`.
+- Próximo paso: el dueño pega 0035, mergear y probar en el teléfono de un encargado.
 
 ## Hacer pedido en una sola pantalla (03/12/2026, rama `claude/project-thread-ratand`, sin push ni PR)
 - Pedido del dueño: "la pantalla de pedidos es confusa". Capturas antes: `/mnt/project-files/pedidos-orden/carga-antes/`; después: `/mnt/project-files/pedidos-orden/carga-despues/` (01-sugerido, 02-todo, 03-buscar, 04-revisar, 05-g-cargar, 390 px).

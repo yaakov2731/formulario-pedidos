@@ -12,7 +12,7 @@ const NAV = {
   encargado: [
     { id: 'hoy', label: 'Hoy', icono: 'hoy', incluye: ['hoja', 'apertura', 'cierre', 'pedir', 'pedir-prov', 'revisar', 'retiros', 'lugares', 'contar', 'stock', 'elaborados', 'subir-factura', 'llego'] },
     { id: 'mis-pedidos', label: 'Pedidos', icono: 'lista' },
-    { id: 'mas', label: 'Más', icono: 'menu', incluye: ['notas'] }
+    { id: 'mas', label: 'Más', icono: 'menu', incluye: ['mensajes'] }
   ],
   gerencia: [
     { id: 'inicio', label: 'Inicio', icono: 'hoy', modulo: 'inicio', incluye: ['decidir'] },
@@ -21,7 +21,7 @@ const NAV = {
     { id: 'costos', label: 'Costos', icono: 'ventas', modulo: 'costos' },
     { id: 'mas', label: 'Más', icono: 'menu', incluye: ['tablero', 'ajustes',
       'resumen', 'ventas', 'analisis', 'merma', 'recetas', 'produccion', 'elaborados', 'pagos', 'facturas', 'historial', 'cargar-pago',
-      'catalogo', 'categorias', 'proveedores', 'locales', 'notas'] }
+      'catalogo', 'categorias', 'proveedores', 'locales', 'mensajes'] }
   ],
   contadora: [
     { id: 'pagos', label: 'Pagos', icono: 'pagos', incluye: ['gasto', 'facturas', 'historial', 'cargar-pago'] },
@@ -44,16 +44,16 @@ const ROTULOS = {
   recibir: 'Llega', 'recibir-factura': 'Factura', gasto: 'Gasto', costos: 'Por plato', recetas: 'Platos', produccion: 'Producción', elaborados: 'Elaborados', decidir: 'Para decidir'
 };
 const moduloDe = (id) => Object.keys(MODULOS).find(k => MODULOS[k].rutas.includes(id)) || null;
-// Más: filas tipo Ajustes. Encargado: la hoja completa, retiros (Shopping), facturas y notas. Gerencia:
+// Más: filas tipo Ajustes. Encargado: la hoja completa, retiros (Shopping), mensajes y facturas. Gerencia:
 // Problemas, Locales (semáforo), Tablero, Comprar por cierres, Stock y control, Números, Recetas, Pagos, Catálogo,
-// Ajustes y Notas. Abajo de todo, con quién se entró y Cerrar sesión.
+// Mensajes y Ajustes. Abajo de todo, con quién se entró y Cerrar sesión.
 const MAS = {
   encargado: [
     { id: 'hoja', label: 'Hoja del día', icono: 'hoja', sub: 'Apertura y cierre en una lista', soloElabora: true },
     { id: 'hoja', label: 'Hoja del depósito', icono: 'hoja', sub: 'Abrir y cerrar por sector', soloShopping: true },
     { id: 'retiros', label: 'Retiros', icono: 'retiro', sub: 'Qué sale del depósito', soloShopping: true },
-    { id: 'subir-factura', label: 'Facturas', icono: 'recibir' },
-    { id: 'notas', label: 'Notas', icono: 'nota' }
+    { id: 'mensajes', label: 'Mensajes', icono: 'chat', sub: 'Chat con gerencia' },
+    { id: 'subir-factura', label: 'Facturas', icono: 'recibir' }
   ],
   gerencia: [
     { id: 'decidir', label: 'Problemas', icono: 'decidir', sub: 'Pedidos, subas de precio y cierres que faltan' },
@@ -65,17 +65,17 @@ const MAS = {
     { id: 'recetas', label: 'Recetas', icono: 'cocina', sub: 'Platos, producción, elaborados' },
     { id: 'pagos', label: 'Pagos', icono: 'pagos', sub: 'Cuentas, facturas, pagos' },
     { id: 'catalogo', label: 'Catálogo', icono: 'catalogo', sub: 'Productos, proveedores, locales' },
-    { id: 'ajustes', label: 'Ajustes', icono: 'ajuste', sub: 'Días que abre cada local, feriados' },
-    { id: 'notas', label: 'Notas', icono: 'nota' }
+    { id: 'mensajes', label: 'Mensajes', icono: 'chat', sub: 'Escribile a los locales y mirá quién leyó' },
+    { id: 'ajustes', label: 'Ajustes', icono: 'ajuste', sub: 'Días que abre cada local, feriados' }
   ],
   contadora: []
 };
 // Rutas viejas que cambiaron de nombre: siguen andando y llevan a la nueva. El Hoy de gerencia pasó a Inicio (el tablero
 // sigue en Más → Tablero, #/tablero; #/decidir sigue abriendo Problemas).
-const ALIAS = { 'gerencia/hoy': 'inicio' };
+const ALIAS = { 'gerencia/hoy': 'inicio', 'gerencia/notas': 'mensajes', 'encargado/notas': 'mensajes' };
 const RUTAS_PAGOS = { 'gasto': () => import('./g-gasto.js'), 'pagos': () => import('./g-cuentas.js'), 'facturas': () => import('./g-facturas.js'), 'cargar-pago': () => import('./g-cargar-pago.js'), 'historial': () => import('./g-historial.js') };
 const VISTAS = {
-  encargado: { 'hoy': () => import('./hoy.js'), 'pedir': () => import('./pedir.js'), 'pedir-prov': () => import('./pedir.js'), 'apertura': () => import('./hoja.js'), 'cierre': () => import('./hoja.js'), 'revisar': () => import('./pedir.js'), 'mis-pedidos': () => import('./pedir.js'), 'hoja': () => import('./hoja.js'), 'retiros': () => import('./retiros.js'), 'stock': () => import('./stock-local.js'), 'contar': () => import('./contar.js'), 'lugares': () => import('./g-lugares.js'), 'elaborados': () => import('./elaborados.js'), 'subir-factura': () => import('./subir-factura.js'), 'llego': () => import('./llego.js'), 'notas': () => import('./notas.js') },
+  encargado: { 'hoy': () => import('./hoy.js'), 'pedir': () => import('./pedir.js'), 'pedir-prov': () => import('./pedir.js'), 'apertura': () => import('./hoja.js'), 'cierre': () => import('./hoja.js'), 'revisar': () => import('./pedir.js'), 'mis-pedidos': () => import('./pedir.js'), 'hoja': () => import('./hoja.js'), 'retiros': () => import('./retiros.js'), 'stock': () => import('./stock-local.js'), 'contar': () => import('./contar.js'), 'lugares': () => import('./g-lugares.js'), 'elaborados': () => import('./elaborados.js'), 'subir-factura': () => import('./subir-factura.js'), 'llego': () => import('./llego.js'), 'mensajes': () => import('./mensajes.js') },
   contadora: { ...RUTAS_PAGOS },
   gerencia: {
     ...RUTAS_PAGOS,
@@ -85,7 +85,7 @@ const VISTAS = {
     'stock': () => import('./g-stock.js'), 'sector': () => import('./g-sector.js'), 'g-retiros': () => import('./g-retiros.js'), 'lugares': () => import('./g-lugares.js'), 'conteos': () => import('./g-conteos.js'), 'control': () => import('./g-control.js'), 'perdida': () => import('./g-perdida.js'), 'elaborados': () => import('./elaborados.js'), 'catalogo': () => import('./g-catalogo.js'), 'categorias': () => import('./g-categorias.js'),
     'resumen': () => import('./g-resumen.js'), 'ventas': () => import('./g-ventas.js'), 'analisis': () => import('./g-analisis.js'), 'merma': () => import('./g-merma.js'),
     'recetas': () => import('./g-recetas.js'), 'produccion': () => import('./g-produccion.js'),
-    'notas': () => import('./notas.js')
+    'mensajes': () => import('./mensajes.js')
   }
 };
 
@@ -250,6 +250,8 @@ async function arrancar() {
   ctx = { perfil, rol: perfil.rol, nombreGuardado: lsGet('nombre'), codigoLocal: perfil.rol === 'encargado' ? await codigoMiLocal(perfil.local_id) : '' };
   construirShell(ctx);
   await ruta();
+  // Mensajes de gerencia: al encargado le salta el aviso (no se puede saltear); a gerencia, un punto en Más.
+  import('./mensajes-aviso.js').then(m => m.arrancarAvisos(() => ctx)).catch(() => {});
 }
 
 window.addEventListener('hashchange', ruta);

@@ -164,7 +164,7 @@ function montarApi(ctx, db, errores) {
       db.posts.push({ t, b: arr }); return route.fulfill({ status: 201, headers: cors, body: '' });
     }
     if (t === 'ordenes_compra') return json(filtro(db.ordenes.filter(mio), q).map(o => ({ ...o, orden_items: o.orden_items || [] })));
-    if (t === 'notas' || t === 'conteos' || t === 'destinos' || t === 'facturas' || t === 'pagos') return json([]);
+    if (t === 'notas' || t === 'mensajes' || t === 'conteos' || t === 'destinos' || t === 'facturas' || t === 'pagos') return json([]);
     if (t.startsWith('rpc/')) db.rpc.push({ fn: t.slice(4), ...JSON.parse(req.postData() || '{}') });
     const guardar = (b, sectorDe) => {
       let n = 0;

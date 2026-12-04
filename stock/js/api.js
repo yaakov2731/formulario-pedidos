@@ -572,6 +572,15 @@ export const actualizarNota = async (id, cambios) => ok(await sb.from('notas').u
 export const borrarNota = async (id) => ok(await sb.from('notas').delete().eq('id', id).select('id'));
 export const responderNota = async (r) => (await ok(await sb.from('nota_respuestas').insert(r).select('id,texto,autor_nombre,autor_rol,creado_en')))[0];
 
+// ---- mensajes (0035_mensajes.sql): chat gerencia ↔ locales con tildes de entregado / leído ----
+const COLS_MSJ = 'id,local_id,texto,autor_nombre,autor_rol,leido_en,leido_por,creado_en,mensaje_lecturas(local_id,entregado_en,leido_en,leido_por)';
+export const cargarMensajes = async () => ok(await sb.from('mensajes').select(COLS_MSJ).order('creado_en', { ascending: false }).limit(600));
+export const mandarMensaje = async (m) => (await ok(await sb.from('mensajes').insert(m).select(COLS_MSJ)))[0];
+export const borrarMensaje = async (id) => ok(await sb.from('mensajes').delete().eq('id', id).select('id'));
+export const marcarMensajes = async (ids, estado, quien) => (ids && ids.length ? ok(await sb.rpc('marcar_mensajes', { p_ids: ids, p_estado: estado, p_quien: quien || null })) : 0);
+export const localesConEncargado = async () => (await ok(await sb.rpc('locales_con_encargado'))).map(x => (typeof x === 'string' ? x : x.locales_con_encargado || x.id)).filter(Boolean);
+export const sinMensajesSQL = (e) => !!(e && (e.code === '42P01' || e.code === 'PGRST205' || e.code === 'PGRST202' || e.code === 'PGRST200' || /mensajes|mensaje_lecturas|marcar_mensajes/.test(e.message || '')));
+
 // ---- Hoja por sector (0031_hoja_sector.sql) ----
 // El encargado anota por sector y por día: apertura, entró, devolví, merma, cierre. En el Shopping, retiros con destino.
 const COLS_HOJA = 'id,local_id,fecha,sector,producto_id,tipo,cantidad,otro,quien,creado_en';
