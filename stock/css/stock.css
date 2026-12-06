@@ -2321,3 +2321,74 @@ a.ct-a:hover, button.ct-a:hover { background: var(--fill); }
 .rev-g .gp-nota { margin: 0 14px 8px; }
 .rev-g > .prod.prod-fila { grid-template-areas: "n p"; border: 0; border-radius: 0; background: var(--surface); box-shadow: inset 0 0.5px 0 var(--sep); min-height: 56px; }
 .rev-g > .prod.prod-fila.is-on { background: var(--surface); border: 0; box-shadow: inset 0 0.5px 0 var(--sep); }
+
+/* =====================================================================================================================
+   Modernización (2026-12-06): misma estructura y mismos colores de "Acero y comanda", con terminación de app actual.
+   - Números en Archivo con cifras tabulares (sin la letra de máquina de escribir JetBrains Mono).
+   - Esquinas redondeadas (14 px tarjetas, 12 px campos) y sombra suave en vez del borde picado y el filete gris.
+   - Rótulos de sección en minúscula normal y negrita (no MAYÚSCULA espaciada).
+   - Apertura · Servicio · Cierre como control segmentado; barra de abajo esmerilada; íconos también en gerencia (main.js).
+   - Entrada de pantalla con fundido y subida corta; todo se apaga con "reducir movimiento".
+   ===================================================================================================================== */
+:root {
+  --bg: #F1F2F4;
+  --bg-2: #E7E8EB;
+  --sep: #ECEDF0;
+  --line: #DFE1E5;
+  --r-card: 14px; --r-field: 12px; --r-group: 14px;
+  --picado: 0 solid transparent;
+  --shadow-1: 0 1px 2px rgba(20, 21, 24, 0.05), 0 2px 8px -2px rgba(20, 21, 24, 0.06);
+  --shadow-2: 0 2px 4px rgba(20, 21, 24, 0.05), 0 12px 28px -10px rgba(20, 21, 24, 0.18);
+  --font-num: var(--font);
+}
+body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+/* Superficies: tarjeta blanca con sombra suave, sin borde duro. */
+.lg-list, .prod, .gh-sem, .card, .grupo-prov, .ped, .center-card.is-card, .ct, .tm, .cs-fila, .llego-it, .pf, .ticket {
+  border-color: transparent; box-shadow: var(--shadow-1); }
+.lg-list, .card, .grupo-prov, .ped, .ct, .tm, .cs-fila, .llego-it, .pf, .ticket, .cs-kpi, .lc-total { border-radius: var(--r-card); }
+.ct, .tm, .llego-it, .ticket { border-top: 0; }
+.ct-acc { border-radius: 12px; border: 0; background: var(--fill); }
+.ct-tilde { border-radius: 7px; border-width: 1.75px; border-color: var(--text-3); }
+.ct-h em { border-radius: 999px; padding: 2px 9px; }
+.input, select.input, textarea.input { border-radius: var(--r-field); }
+.btn, .pill, .btn-fijo, .hoy-principal .bg { border-radius: 14px; }
+.chip, .local-btn { border-radius: 999px; }
+.sheet { border-radius: 22px 22px 0 0; border: 0; box-shadow: var(--shadow-2); }
+.toast { border-radius: 14px; box-shadow: var(--shadow-2); }
+
+/* Rótulos de sección: oración normal, negrita, sin espaciado de máquina. */
+.lg-t, .cat-t, .grupo-t, .ct-h { font: 700 15px/1.3 var(--font); letter-spacing: -0.005em; text-transform: none; color: var(--text); }
+.lg-t { margin: 0 4px 8px; }
+.ct-h { padding: 12px 14px 10px; border-bottom: 0; }
+.miga-mod, .tm-k { font-family: var(--font); letter-spacing: 0.02em; text-transform: none; font-weight: 600; font-size: 13px; }
+
+/* Apertura · Servicio · Cierre: control segmentado (pastilla blanca sobre gris) en vez de subrayados. */
+.lt { gap: 2px; padding: 3px; border-radius: 12px; background: var(--fill-2); }
+.lt-m { padding: 9px 4px; border-bottom: 0; border-radius: 9px; font: 600 14px/1 var(--font); letter-spacing: 0; text-transform: none; color: var(--text-2); }
+.lt-m.is-hecho { color: var(--done); }
+.lt-m.is-ahora { background: var(--surface); color: var(--accent-text); box-shadow: 0 1px 3px rgba(20, 21, 24, 0.12); }
+
+/* Botón principal: un poco de relieve, se hunde al apretar. */
+.btn-primary, .pill, .btn-fijo, .hoy-principal .bg { box-shadow: 0 1px 2px rgba(20, 21, 24, 0.12), 0 8px 20px -10px var(--accent); }
+
+/* Barra de abajo esmerilada (como iOS) e íconos con la pestaña activa en rojo. */
+.tabbar { background: rgba(255, 255, 255, 0.82); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 0.5px solid var(--line); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tabbar { background: var(--surface); } }
+.tab { gap: 3px; font-size: 11px; font-weight: 600; letter-spacing: 0; }
+.tab svg { transition: transform 0.18s ease; }
+.tab.is-active svg { color: var(--accent); transform: translateY(-1px); }
+.toolbar-fija, .tg-barra { background: rgba(241, 242, 244, 0.86); -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px); box-shadow: 0 0.5px 0 var(--line); }
+@media (min-width: 820px) {
+  .app:not(.no-nav) .sidebar { border-right: 0.5px solid var(--line); }
+  .side-link { border-radius: 10px; }
+  .side-link.is-active { background: var(--fill-2); }
+}
+
+/* Foco visible y prolijo para teclado. */
+:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+
+/* Entrada de cada pantalla: fundido con subida corta. */
+.vista.entra > :not(.pill, .btn-fijo, .toolbar-fija) { animation: entra-suave 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes entra-suave { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .vista.entra > * { animation: none; } .tab svg { transition: none; } .tab.is-active svg { transform: none; } }

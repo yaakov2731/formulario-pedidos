@@ -206,8 +206,8 @@ check('deploy.yml publica stock/ y versiona su SW', /cp -r stock\/\. site\/stock
   const ui = read('js/ui.js');
   const pestanas = (bloque) => (bloque.match(/\{ id: '/g) || []).length;
   const labels = (bloque) => [...bloque.matchAll(/label: '([^']+)'/g)].map(m => m[1]).join(' · ');
-  check('rediseño v2: encargado Hoy · Pedidos · Más (también el Shopping); gerencia Inicio · Stock · Compras · Costos · Más con chip de módulo', labels(navEnc) === 'Hoy · Pedidos · Más' && labels(navGer) === 'Inicio · Stock · Compras · Costos · Más'
-    && /id: 'mis-pedidos', label: 'Pedidos'/.test(navEnc) && /chip-mod/.test(m4) && /dataset\.modulo = modulo/.test(m4) && /miga-mod/.test(m4)
+  check('rediseño v2: encargado Hoy · Pedidos · Más (también el Shopping); gerencia Inicio · Stock · Compras · Costos · Más con ícono en cada pestaña', labels(navEnc) === 'Hoy · Pedidos · Más' && labels(navGer) === 'Inicio · Stock · Compras · Costos · Más'
+    && /id: 'mis-pedidos', label: 'Pedidos'/.test(navEnc) && /const marca = \(it, clase\) => icon\(it\.icono/.test(m4) && /dataset\.modulo = modulo/.test(m4) && /miga-mod/.test(m4)
     && pestanas(navCon) <= 4 && /const navDe = \(c\) => NAV\[c\.rol\];/.test(m4) && /'pedir-prov': \(\) => import\('\.\/pedir\.js'\), 'apertura': \(\) => import\('\.\/hoja\.js'\), 'cierre': \(\) => import\('\.\/hoja\.js'\)/.test(m4),
     labels(navEnc) + ' / ' + labels(navGer));
   check('fase 2: Stock sin tercer nivel (Control con filtro Hoy · Semana · Pérdida; Retiros y Conteos se abren desde ahí)', /SUBNAV_CONTROL = \[\['sector', 'Hoy'\], \['control', 'Semana'\], \['perdida', 'Pérdida'\]\]/.test(ui) && /CONTROL_ABRE = \[\['g-retiros', 'Retiros'\], \['conteos', 'Conteos'\]\]/.test(ui) && !/subnav2/.test(ui));
