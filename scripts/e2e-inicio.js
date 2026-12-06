@@ -88,7 +88,7 @@ function datos() {
     ok(await p.evaluate(() => location.hash) === '#/inicio', `${n}: #/hoy de gerencia lleva al Inicio`);
     const tabs = ancho === 390 ? await p.locator('.tabbar .tab span').allInnerTexts() : await p.locator('.side-nav .side-link:not(.side-out) span').allInnerTexts();
     ok(tabs.join(' · ') === 'Inicio · Stock · Compras · Costos · Más', `${n}: barra "Inicio · Stock · Compras · Costos · Más" · ${tabs.join(' · ')}`);
-    ok(await p.locator((ancho === 390 ? '.tabbar' : '.side-nav') + ' .chip-mod').count() === 4, `${n}: chip de color en Inicio, Stock, Pedidos y Costos`);
+    ok(await p.locator((ancho === 390 ? '.tabbar .tab' : '.side-nav .side-link:not(.side-out)') + ' svg').count() === 5, `${n}: ícono en Inicio, Stock, Compras, Costos y Más`);
     ok(await txt(p, '.titulo') === '¿Qué hacemos?', `${n}: título "¿Qué hacemos?"`);
     const card = async (m) => ({ n: await txt(p, `.tm[data-mod="${m}"] .tm-n`), t: await txt(p, `.tm[data-mod="${m}"] .tm-t`), s: await txt(p, `.tm[data-mod="${m}"] .tm-s`) });
     const st = await card('stock'), pe = await card('pedidos'), co = await card('costos'), re = await card('recetas'), pr = await card('problemas');
@@ -100,7 +100,7 @@ function datos() {
     ok(await p.evaluate(() => { const g = document.querySelector('.tm.is-ancho'); return g && g.dataset.mod === 'problemas' && g.getBoundingClientRect().width > document.querySelector('.tm[data-mod="stock"]').getBoundingClientRect().width * 1.5; }), `${n}: Problemas va a lo ancho`);
     const colores = await p.evaluate(() => ['stock', 'pedidos', 'costos', 'recetas', 'problemas'].map(m => getComputedStyle(document.querySelector(`.tm[data-mod="${m}"]`)).backgroundColor));
     ok(colores.join(' ') === 'rgb(255, 255, 255) rgb(255, 255, 255) rgb(255, 255, 255) rgb(255, 255, 255) rgb(20, 21, 24)', `${n}: v3 tickets blancos y Problemas en negro · ${colores.join(' ')}`);
-    ok(await fondo(p) === 'rgb(233, 234, 236)', `${n}: v3 fondo acero #E9EAEC`);
+    ok(await fondo(p) === 'rgb(241, 242, 244)', `${n}: v3 fondo acero #F1F2F4`);
     ok(!inventado(await txt(p, '#view')), `${n}: Inicio sin NaN, $ 0 ni 0 % inventados`);
     ok(await sinDesborde(p), `${n}: Inicio sin scroll horizontal`);
     await foto(p, `${n}-inicio.png`, false);
@@ -154,7 +154,7 @@ function datos() {
   {
     const { c, p } = await abrir(390, datos(), '#/inicio', { esquema: 'dark' });
     await listo(p);
-    ok(await fondo(p) === 'rgb(233, 234, 236)', 'oscuro: v3 un solo tema claro aunque el teléfono esté en oscuro (#E9EAEC)');
+    ok(await fondo(p) === 'rgb(241, 242, 244)', 'oscuro: v3 un solo tema claro aunque el teléfono esté en oscuro (#F1F2F4)');
     await foto(p, 'celular-inicio-oscuro.png');
     await c.close();
   }
@@ -164,7 +164,7 @@ function datos() {
     const db = datos();
     const { c, p } = await abrir(390, db, '#/hoy', { esquema, quien: U.umo });
     await p.waitForSelector('.ct');
-    ok(await fondo(p) === 'rgb(233, 234, 236)', `encargado (${esquema}): fondo acero #E9EAEC igual que gerencia aunque el teléfono esté en ${esquema === 'light' ? 'claro' : 'oscuro'}`);
+    ok(await fondo(p) === 'rgb(241, 242, 244)', `encargado (${esquema}): fondo acero #F1F2F4 igual que gerencia aunque el teléfono esté en ${esquema === 'light' ? 'claro' : 'oscuro'}`);
     ok(!(await p.evaluate(() => document.documentElement.dataset.modulo)), `encargado (${esquema}): sin módulos de color`);
     const tabs = await p.locator('.tabbar .tab span').allInnerTexts();
     ok(tabs.join(' · ').toLowerCase() === 'hoy · pedidos · más', `encargado: barra "Hoy · Pedidos · Más" · ${tabs.join(' · ')}`);

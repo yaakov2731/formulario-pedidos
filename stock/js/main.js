@@ -153,8 +153,8 @@ function construirShell(c) {
   const items = navDe(c);
   const mas = masDe(c);
   $app.classList.remove('no-nav');
-  // Gerencia: cada módulo lleva un chip de su color en lugar del ícono (Más sigue con el ícono).
-  const marca = (it, clase) => (it.modulo ? h('i', { class: 'chip-mod', 'data-mod': it.modulo, 'aria-hidden': 'true' }) : icon(it.icono, clase === 'tab' ? 22 : 20));
+  // Todas las pestañas llevan su ícono (gerencia también, desde 2026-12-06; antes tenía una rayita de color).
+  const marca = (it, clase) => icon(it.icono, clase === 'tab' ? 22 : 20);
   const enlace = (it, clase) => h('a', { class: clase + (it.id === 'mas' && clase === 'tab' ? ' tab-mas' : ''), href: '#/' + it.id, 'data-nav': it.id, 'data-mas': it.id === 'mas' ? mas.map(x => x.id).join(' ') : null }, marca(it, clase), h('span', { text: it.label }));
   const salirBtn = (clase) => h('button', { class: clase, type: 'button', on: { click: cerrarSesion } }, icon('salir', clase === 'tab' ? 22 : 20), h('span', { text: 'Salir' }));
   // En escritorio la barra lateral muestra las mismas pestañas (Más solo si tiene secciones) y Salir.
