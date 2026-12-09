@@ -1,6 +1,14 @@
 # Estado de continuidad · Pedidos Semanales
 
-Actualizado: 4 de diciembre de 2026 (Mensajes con tildes). Coordinador: Claude Code. Rama: `claude/project-thread-2jmq2x`.
+Actualizado: 9 de diciembre de 2026 (Hoy del encargado, opción A). Coordinador: Claude Code. Rama: `claude/project-thread-kv6ib0`.
+
+## Hoy del encargado, opción A "Lo que sigue arriba" (09/12/2026, rama `claude/project-thread-kv6ib0`)
+- El dueño eligió la A entre 3 mockups (https://claude.ai/artifact/9TmFYX5w722iWkVwjga6LN). Sin SQL.
+- `stock/js/hoy.js`: misma lógica de tareas; cambia el armado: "Hola, <nombre>" con "n de N" y barra de avance, tarjeta roja "Ahora" (primera tarea del momento actual, `data-principal` + `data-tarea` + `data-momento`, botón Empezar), "Después" con el resto en orden del turno y el momento a la izquierda (el cierre antes de las 18 h queda sin enlace, `data-espera`), lo hecho en verde (`data-hecho`), accesos Elaborados/Mensajes al pie. Ya no usa `lineaTurno` ni `cajaTurno` (siguen en ui.js).
+- CSS: bloque "Hoy del encargado, opción A" al final de `stock.css`.
+- Pruebas: verify-stock, verify-v2, e2e-hoy, e2e-guiado, e2e-llego, e2e-mensajes OK (tests ajustados al nuevo armado). e2e-stock ahora Todo OK: el 404 de siempre era `rpc/contar_local` sin mock (gerencia → Stock → Contar); se agregó el mock como la función real.
+- Capturas: `/mnt/project-files/hoy-opcion-a/`.
+- Próximo paso: el dueño dice "mergear", publicar y probar en el teléfono de un encargado.
 
 ## Mensajes con tildes, reemplazan a Notas (04/12/2026, rama `claude/project-thread-2jmq2x`)
 - Pedido del dueño: Notas como WhatsApp, con tildes de leído y que salga como pop-up para motivar al equipo.

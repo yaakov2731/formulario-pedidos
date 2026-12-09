@@ -217,6 +217,19 @@ async function montarApi(ctx) {
         tipo: f.tipo || 'Factura', es_x: f.tipo === 'Recibo X', local_id: f.local_id || null, local: null, razon_social: 'Sin razón social', categoria: f.categoria || 'Sin categoría',
         pagada: f.pendiente < 1, creado_en: f.fecha })).sort((a, b) => a.fecha.localeCompare(b.fecha)));
     }
+    // contar_local (0024/0028): el stock pasa a ser lo contado y queda un conteo por producto. Gerencia en cualquier local; el encargado solo en el suyo.
+    if (t === 'rpc/contar_local') {
+      const b = body();
+      if (rol !== 'gerencia' && rol !== 'encargado') return json({ code: '42501', message: 'Sin permiso para contar en este local' }, 403);
+      for (const it of (b.p_items || [])) {
+        if (it.contado === null || it.contado === undefined || it.contado === '') continue;
+        const n = Number(it.contado);
+        db.conteos.push({ p_local: b.p_local, p_producto: it.producto_id, p_cantidad_contada: n, p_tipo: b.p_tipo || null, via: 'contar_local' });
+        const s = db.stock.find(x => x.producto_id === it.producto_id && x.local_id === b.p_local);
+        if (s) s.stock = n; else db.stock.push({ local_id: b.p_local, producto_id: it.producto_id, stock: n });
+      }
+      return json(nid('conteo'));
+    }
     if (t === 'rpc/borrar_factura') {
       if (rol !== 'gerencia') return json({ code: '42501', message: 'Solo gerencia puede borrar facturas' }, 403);
       const id = body().p_id; const f = db.facturas.find(x => x.id === id); db.facturas = db.facturas.filter(x => x.id !== id); db.facturasBorradas.push(id);
@@ -446,7 +459,7 @@ const irSec = async (pg, id) => {
   await e.locator('#in-pin').fill('1234');
   await e.locator('form button[type=submit]').click();
   // Rediseño fase 3: el encargado abre en Hoy (lo que toca ahora) y desde ahí va a Pedir.
-  await e.waitForSelector('.hoy-turno, .empty');
+  await e.waitForSelector('.hoy-a, .empty');
   ok(/^Hola, \S+$/.test(await e.locator('h1').first().textContent()), 'encargado cae en Hoy ("Hola, <nombre>") · ' + await e.locator('h1').first().textContent());
   ok((await e.locator('.tabbar .tab').allInnerTexts()).map(x => x.trim()).join(',').toLowerCase() === 'hoy,pedidos,más', 'encargado: Hoy · Pedidos · Más');
   ok(await e.locator('[data-tarea="pedir"]').count() === 1 && /Pedir para la semana[\s\S]*cierra el miércoles/i.test(await e.locator('[data-tarea="pedir"]').innerText()), 'Hoy (lunes): "Pedir para la semana · Por proveedor · cierra el miércoles"');
@@ -555,7 +568,7 @@ const irSec = async (pg, id) => {
   ok((await e.locator('.mas-link .lg-n').allInnerTexts()).map(x => x.trim()).join('|') === 'Hoja del día|Mensajes|Facturas' && await e.locator('.mas-salir').count() === 1, 'Más del encargado: la hoja, Mensajes, Facturas y Cerrar sesión');
   ok(await e.locator('.tab-mas.is-active').count() === 1, 'Más queda marcado');
   await e.goto(BASE + '#/catalogo');
-  await e.waitForSelector('.hoy-turno, .empty');
+  await e.waitForSelector('.hoy-a, .empty');
   ok(/^Hola, \S+$/.test(await e.locator('h1').first().textContent()) && await e.evaluate(() => location.hash) === '#/hoy', 'ruta de gerencia redirige al encargado a Hoy');
   await cEnc.close();
 
@@ -570,7 +583,7 @@ const irSec = async (pg, id) => {
   await d.locator('#in-nombre').fill('Lucía');
   await d.locator('#in-pin').fill('1234');
   await d.locator('form button[type=submit]').click();
-  await d.waitForSelector('.hoy-turno, .empty');
+  await d.waitForSelector('.hoy-a, .empty');
   await d.evaluate(() => { location.hash = '#/pedir'; });
   await d.waitForSelector('.prod');
   ok(/solo se pide a Florida/.test(await d.locator('.aviso-linea.av-warn').innerText()), 'jueves: aviso de cierre en una línea (solo Florida)');
@@ -591,7 +604,7 @@ const irSec = async (pg, id) => {
   await w.getByRole('radio', { name: 'Maru' }).click();
   await w.locator('#in-pin').fill('1234');
   await w.locator('form button[type=submit]').click();
-  await w.waitForSelector('.hoy-turno, .empty');
+  await w.waitForSelector('.hoy-a, .empty');
   await w.evaluate(() => { location.hash = '#/pedir'; });
   await w.waitForSelector('.prod');
   await shot(w, '09-pedir-pc');
@@ -994,7 +1007,7 @@ const irSec = async (pg, id) => {
   await g.locator('dialog .inp-big').fill('4');
   await g.getByRole('button', { name: 'Guardar conteo' }).click();
   await g.waitForSelector('.toast-ok >> text=Diferencia');
-  ok(db.conteos.length === 1 && db.conteos[0].p_producto === 'p-chorizo' && db.conteos[0].p_cantidad_contada === 4, 'Contar llama a registrar_conteo');
+  ok(db.conteos.length === 1 && db.conteos[0].p_producto === 'p-chorizo' && db.conteos[0].p_cantidad_contada === 4, 'Contar guarda el conteo (contar_local) con el producto y lo contado');
   // Catálogo
   await irSec(g, 'catalogo');
   await g.waitForSelector('.prod-cat');

@@ -198,7 +198,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
   if (ANTES) {
     const db = crearDb();
     const { c, p } = await abrir(U_ENC, db, '#/hoy');
-    await p.waitForSelector('.hoy-turno');
+    await p.waitForSelector('.hoy-a');
     await shot(p, '01-hoy-encargado', { full: true });
     console.log('Hoy (antes): ' + (await texto(p, '[data-tarea]')).join(' / '));
     await p.goto(BASE + '#/mis-pedidos'); await p.waitForSelector('.ped, .empty, .mis-vacio');
@@ -213,14 +213,14 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
   {
     const db = crearDb();
     const { c, p } = await abrir(U_ENC, db, '#/hoy');
-    await p.waitForSelector('.hoy-turno');
+    await p.waitForSelector('.hoy-a');
     const tareas = await p.locator('[data-tarea]').evaluateAll(xs => xs.map(x => x.getAttribute('data-tarea')));
     ok(tareas.includes('llego') && tareas.includes('sin-marcar'), 'Hoy: tareas "llego" y "sin-marcar" · ' + tareas.join(','));
     const tl = (await texto(p, '[data-tarea="llego"]'))[0] || '';
-    ok(/^Llegó mercadería/.test(tl) && /Barcena llega hoy · marcá lo que vino/.test(tl), 'Hoy: "Llegó mercadería · Barcena llega hoy · marcá lo que vino" · ' + tl);
+    ok(/^(Ahora|Servicio) Llegó mercadería/.test(tl) && /Barcena llega hoy · marcá lo que vino/.test(tl), 'Hoy: "Llegó mercadería · Barcena llega hoy · marcá lo que vino" · ' + tl);
     ok(await p.locator('[data-tarea="llego"]').getAttribute('href') === '#/llego' && await p.locator('[data-tarea="sin-marcar"]').getAttribute('href') === '#/llego', 'Hoy: las dos tareas van a #/llego');
     const ts = (await texto(p, '[data-tarea="sin-marcar"]'))[0] || '';
-    ok(/^Pedidos sin marcar/.test(ts) && /\b1\b/.test(ts), 'Hoy: "Pedidos sin marcar" con la cantidad (1: Martín) · ' + ts);
+    ok(/^(Ahora|Servicio) Pedidos sin marcar/.test(ts) && /\b1\b/.test(ts), 'Hoy: "Pedidos sin marcar" con la cantidad (1: Martín) · ' + ts);
     ok(!/factura/i.test(tl), 'Hoy: la tarea ya no pide la factura');
     ok(!/\$|precio|costo/i.test(await p.locator('#view').innerText()), 'Hoy: sin plata ni precios');
     await shot(p, '01-hoy', { full: true });
@@ -260,7 +260,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
     ok(await p.locator('a.llego-factura[href="#/subir-factura"]').count() === 1, 'después de recibir: enlace opcional "Subir foto de la factura"');
     await shot(p, '05-listo', { full: true, toasts: true });
     // Hoy: la tarea de hoy queda tildada.
-    await p.goto(BASE + '#/hoy'); await p.waitForSelector('.hoy-turno');
+    await p.goto(BASE + '#/hoy'); await p.waitForSelector('.hoy-a');
     ok(await p.locator('[data-tarea="llego"]').count() === 0 && (await texto(p, '[data-hecho]')).some(x => /^Llegó mercadería/.test(x)), 'Hoy: "Llegó mercadería" tildada cuando no quedan pedidos de hoy');
     await c.close();
   }
@@ -331,7 +331,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
     const { c, p } = await abrir(U_ENC, db, '#/llego');
     await p.waitForSelector('.llego-lista');
     ok(/No hay pedidos en camino/.test(await p.locator('.llego-lista').innerText()), 'sin pedidos: "No hay pedidos en camino"');
-    await p.goto(BASE + '#/hoy'); await p.waitForSelector('.hoy-turno');
+    await p.goto(BASE + '#/hoy'); await p.waitForSelector('.hoy-a');
     ok(await p.locator('[data-tarea="llego"], [data-tarea="sin-marcar"]').count() === 0, 'Hoy sin pedidos en camino: no aparece la tarea');
     await c.close();
   }
