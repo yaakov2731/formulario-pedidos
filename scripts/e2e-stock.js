@@ -217,6 +217,19 @@ async function montarApi(ctx) {
         tipo: f.tipo || 'Factura', es_x: f.tipo === 'Recibo X', local_id: f.local_id || null, local: null, razon_social: 'Sin razón social', categoria: f.categoria || 'Sin categoría',
         pagada: f.pendiente < 1, creado_en: f.fecha })).sort((a, b) => a.fecha.localeCompare(b.fecha)));
     }
+    // contar_local (0024/0028): el stock pasa a ser lo contado y queda un conteo por producto. Gerencia en cualquier local; el encargado solo en el suyo.
+    if (t === 'rpc/contar_local') {
+      const b = body();
+      if (rol !== 'gerencia' && rol !== 'encargado') return json({ code: '42501', message: 'Sin permiso para contar en este local' }, 403);
+      for (const it of (b.p_items || [])) {
+        if (it.contado === null || it.contado === undefined || it.contado === '') continue;
+        const n = Number(it.contado);
+        db.conteos.push({ p_local: b.p_local, p_producto: it.producto_id, p_cantidad_contada: n, p_tipo: b.p_tipo || null, via: 'contar_local' });
+        const s = db.stock.find(x => x.producto_id === it.producto_id && x.local_id === b.p_local);
+        if (s) s.stock = n; else db.stock.push({ local_id: b.p_local, producto_id: it.producto_id, stock: n });
+      }
+      return json(nid('conteo'));
+    }
     if (t === 'rpc/borrar_factura') {
       if (rol !== 'gerencia') return json({ code: '42501', message: 'Solo gerencia puede borrar facturas' }, 403);
       const id = body().p_id; const f = db.facturas.find(x => x.id === id); db.facturas = db.facturas.filter(x => x.id !== id); db.facturasBorradas.push(id);
@@ -994,7 +1007,7 @@ const irSec = async (pg, id) => {
   await g.locator('dialog .inp-big').fill('4');
   await g.getByRole('button', { name: 'Guardar conteo' }).click();
   await g.waitForSelector('.toast-ok >> text=Diferencia');
-  ok(db.conteos.length === 1 && db.conteos[0].p_producto === 'p-chorizo' && db.conteos[0].p_cantidad_contada === 4, 'Contar llama a registrar_conteo');
+  ok(db.conteos.length === 1 && db.conteos[0].p_producto === 'p-chorizo' && db.conteos[0].p_cantidad_contada === 4, 'Contar guarda el conteo (contar_local) con el producto y lo contado');
   // Catálogo
   await irSec(g, 'catalogo');
   await g.waitForSelector('.prod-cat');
