@@ -243,7 +243,9 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
     await p.waitForSelector('.llego-det[data-orden="o-bar"]');
     const items = await p.locator('.llego-it').evaluateAll(xs => xs.map(x => x.getAttribute('data-item')));
     ok(items.join(',') === 'i-ceb,i-lim,i-pap', 'detalle: los productos pedidos (sin el destildado), por nombre · ' + items.join(','));
-    ok(/Pedido: 4 kg/.test((await texto(p, '.llego-it[data-item="i-lim"]'))[0]), 'detalle: "Pedido: 4 kg"');
+    { const q = (await texto(p, '.llego-it[data-item="i-lim"] .llego-q'))[0], l = (await texto(p, '.llego-it[data-item="i-lim"] .llego-l'))[0]; ok(q.toLowerCase() === 'pedido 4 kg' && l.toLowerCase() === 'llegó 4 kg', 'detalle: "Pedido 4 kg" y "Llegó 4 kg" · ' + q + ' / ' + l); }
+    ok(await p.locator('.llego-it[data-item="i-lim"] .llego-ic[data-estado="llego"]').count() === 1 && (await texto(p, '.llego-faltan'))[0] === 'No falta nada', 'arranca todo como Llegó (ícono verde) y la barra dice "No falta nada"');
+    ok(await p.locator('.llego-barra a.llego-remito[href="#/subir-factura"]').count() === 1, 'barra de abajo con "Foto del remito" → #/subir-factura');
     ok((await texto(p, '.llego-it[data-item="i-lim"] [data-op]')).join('|') === 'Llegó|Llegó menos|No vino', 'detalle: tres opciones Llegó · Llegó menos · No vino');
     ok(await p.locator('.llego-it [data-op="llego"][aria-pressed="true"]').count() === 3, 'detalle: "Llegó" marcado por defecto');
     const btn = p.locator('[data-accion="guardar"]');
@@ -278,6 +280,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
     await st.locator('.step-btn').first().click();
     ok(await st.locator('.step-val').inputValue() === '2', 'stepper baja a 2');
     ok((await p.locator('[data-accion="guardar"]').innerText()).trim() === 'Guardar lo que llegó', 'con cambios el botón dice "Guardar lo que llegó"');
+    ok((await p.locator('.llego-it[data-item="i-lim"] .llego-ic').innerText()).trim() === '−2' && await p.locator('.llego-it[data-item="i-pap"] .llego-ic[data-estado="no"]').count() === 1 && (await texto(p, '.llego-faltan'))[0] === 'Faltan 2', 'íconos: ámbar "−2" en limones, rojo en papas; barra "Faltan 2"');
     await shot(p, '04-llego-menos', { full: true });
     await p.locator('[data-accion="guardar"]').click();
     await p.waitForSelector('.llego-lista');
@@ -289,7 +292,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
     await p.locator('[data-orden="o-bar"]').click();
     await p.waitForSelector('.llego-det[data-orden="o-bar"]');
     ok((await p.locator('.llego-it').evaluateAll(xs => xs.map(x => x.getAttribute('data-item')))).join(',') === 'i-lim', 'detalle del parcial: solo lo que falta');
-    ok(/Falta: 2 kg/.test((await texto(p, '.llego-it[data-item="i-lim"]'))[0]), 'detalle del parcial: "Falta: 2 kg"');
+    ok((await texto(p, '.llego-it[data-item="i-lim"] .llego-q'))[0].toLowerCase() === 'falta 2 kg', 'detalle del parcial: "Falta 2 kg"');
     await p.locator('[data-accion="cerrar-falta"]').click();
     await p.waitForSelector('.llego-lista');
     const r2 = db.rpc.filter(x => x.fn === 'recibir_pedido_local')[1];

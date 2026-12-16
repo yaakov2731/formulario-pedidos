@@ -6,7 +6,7 @@
 // Después de recibir, enlace opcional para subir la foto de la factura.
 import { mount, h, fmtNum, plural, porTexto, lsGet, lsSet, jornadaISO, entregaHoy, debioLlegar } from './util.js';
 import { swr, cargarCatalogo, cargarProveedoresBasico, misOrdenes, recibirPedidoLocal, mensajeError } from './api.js';
-import { esqueleto, banner, toast, icon, vacio, stepper, botonFijo, listaGrupo, filaLista, tituloGrande } from './ui.js';
+import { esqueleto, banner, toast, icon, vacio, stepper, listaGrupo, filaLista, tituloGrande } from './ui.js';
 
 export const ESPERA = ['enviada', 'parcial'];
 export const claveLlego = (lid, fecha) => 'llego-hoy:' + lid + ':' + fecha;
@@ -78,19 +78,23 @@ export async function render(root, ctx) {
       const p = prods.get(i.producto_id) || {};
       const falta = faltaDe(i);
       const u = (n) => (p.unidad_compra ? ' ' + plural(p.unidad_compra, n) : '');
-      const f = { it: i, falta, op: 'llego' };
+      const f = { it: i, falta, op: 'llego', u };
       f.st = stepper({ value: Math.max(0, falta - 1), label: 'Cuánto llegó de ' + nombre(i), max: 10 * Number(i.cantidad_pedida), onChange: actualizar });
+      // Fila de la etiqueta: ícono redondo del estado (verde ✓, ámbar −N, rojo ✕), producto, lo pedido y lo que llegó.
+      f.ic = h('span', { class: 'llego-ic', 'data-estado': 'llego', role: 'img' });
+      f.llegoEl = h('b', { class: 'llego-v num' });
       f.stBox = h('div', { class: 'llego-cant', hidden: true }, h('span', { text: 'Cuánto llegó' }), f.st.el, h('span', { class: 'llego-u', text: p.unidad_compra ? plural(p.unidad_compra, 2) : '' }));
       const op = (id, txt) => h('button', { class: 'seg-b', type: 'button', 'data-op': id, 'aria-pressed': id === 'llego' ? 'true' : 'false', text: txt, on: { click: () => elegir(f, id) } });
       f.ops = [op('llego', 'Llegó'), op('menos', 'Llegó menos'), op('no', 'No vino')];
       f.el = h('article', { class: 'llego-it', 'data-item': i.id },
-        h('div', { class: 'llego-it-h' }, h('b', { class: 'llego-n', text: nombre(i) }),
-          h('span', { class: 'llego-q num', text: `${(Number(i.cantidad_recibida) || 0) > 0 ? 'Falta' : 'Pedido'}: ${fmtNum(falta, 3)}${u(falta)}` })),
+        h('div', { class: 'llego-it-h' }, f.ic, h('b', { class: 'llego-n', text: nombre(i) }),
+          h('span', { class: 'llego-q' }, h('small', { text: (Number(i.cantidad_recibida) || 0) > 0 ? 'Falta' : 'Pedido' }), h('span', { class: 'num', text: `${fmtNum(falta, 3)}${u(falta)}` })),
+          h('span', { class: 'llego-l' }, h('small', { text: 'Llegó' }), f.llegoEl)),
         h('div', { class: 'seg llego-seg', role: 'group', 'aria-label': 'Qué llegó de ' + nombre(i) }, f.ops), f.stBox);
       return f;
     });
     const err = h('div', { class: 'llego-err', 'aria-live': 'polite' });
-    const btn = botonFijo('Llegó todo', guardar, { clase: 'llego-btn' });
+    const btn = h('button', { class: 'btn btn-primary llego-btn', type: 'button', on: { click: guardar } }, h('span', { text: 'Llegó todo' }));
     btn.setAttribute('data-accion', 'guardar');
     const cerrarFalta = parcial ? h('button', { class: 'btn btn-ghost btn-block llego-cerrar', type: 'button', 'data-accion': 'cerrar-falta', text: 'Lo que falta no va a venir', on: { click: () => enviar([], true, cerrarFalta) } }) : null;
 
@@ -100,7 +104,26 @@ export async function render(root, ctx) {
       f.stBox.hidden = id !== 'menos';
       actualizar();
     }
+    // Barra grafito de abajo: cuántos faltan, la foto del remito (opcional) y el botón principal.
+    const faltanEl = h('b', { class: 'llego-faltan', 'data-faltan': '0', 'aria-live': 'polite' });
+    const barra = h('div', { class: 'llego-barra' },
+      h('div', { class: 'llego-barra-r' }, faltanEl,
+        h('a', { class: 'llego-remito', href: '#/subir-factura', 'data-accion': 'remito' }, icon('recibir', 16), h('span', { text: 'Foto del remito' }))),
+      btn);
+    const pintarFila = (f) => {
+      const q = f.op === 'llego' ? f.falta : (f.op === 'menos' ? f.st.get() : 0);
+      const dif = Math.round((f.falta - q) * 1000) / 1000;
+      const est = f.op === 'no' ? 'no' : (f.op === 'menos' && dif > 0 ? 'menos' : 'llego');
+      f.ic.setAttribute('data-estado', est);
+      f.ic.setAttribute('aria-label', est === 'no' ? 'No vino' : est === 'menos' ? `Faltan ${fmtNum(dif, 3)}` : 'Llegó');
+      f.ic.replaceChildren(est === 'llego' ? icon('check', 16) : est === 'no' ? icon('cerrar', 16) : h('span', { text: '−' + fmtNum(dif, 3) }));
+      f.llegoEl.textContent = `${fmtNum(q, 3)}${f.u(q)}`;
+      return est !== 'llego';
+    };
     function actualizar() {
+      const faltan = filas.map(pintarFila).filter(Boolean).length;
+      faltanEl.textContent = faltan ? `Faltan ${faltan}` : 'No falta nada';
+      faltanEl.setAttribute('data-faltan', String(faltan));
       const cambios = filas.some(f => f.op !== 'llego');
       if (!btn.disabled) btn.querySelector('span').textContent = cambios ? 'Guardar lo que llegó' : 'Llegó todo';
     }
@@ -130,6 +153,7 @@ export async function render(root, ctx) {
     }
 
     filas.forEach(f => f.ops[0].classList.add('is-on'));
+    actualizar();
     mount(root,
       h('a', { class: 'llego-atras', href: '#/llego' }, icon('atras', 18), h('span', { text: 'Pedidos en camino' })),
       tituloGrande(prov.nombre, `Pedido el ${diaPedido(o.creado_en)} · ${nProd(pedidosDe(o).length)}`),
@@ -137,6 +161,6 @@ export async function render(root, ctx) {
       h('div', { class: 'llego-det', 'data-orden': o.id },
         filas.length ? filas.map(f => f.el) : vacio('Nada pendiente', 'Todo lo de este pedido ya está marcado.'),
         cerrarFalta, err),
-      filas.length ? btn : null);
+      filas.length ? barra : null);
   }
 }

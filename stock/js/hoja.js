@@ -346,7 +346,8 @@ async function renderDia(root, ctx, ruta = 'hoja') {
     if (tipo === 'apertura' && precarga) for (const p of activos) vals.set(p.id, numTx(precarga.q.has(p.id) ? precarga.q.get(p.id) : 0));
   }
   // Borrador en este equipo (hoja-dia:<local>:<fecha>:<tipo>): valores y, en la guiada, por qué producto iba.
-  const guardarBorr = (tipo) => lsSet(claveBorr(tipo), { t: Date.now(), v: Object.fromEntries(vals), i: idx });
+  let alGuardarBorr = null; // la guiada muestra "Se guarda solo en este celular · hh:mm"
+  const guardarBorr = (tipo) => { lsSet(claveBorr(tipo), { t: Date.now(), v: Object.fromEntries(vals), i: idx }); if (alGuardarBorr) alGuardarBorr(Date.now()); };
   const lleno = (p) => vals.has(p.id) && vals.get(p.id) !== '';
   const valor = (p) => (lleno(p) ? parseNum(vals.get(p.id)) : null);
   const valido = (p) => !lleno(p) || (valor(p) !== null && valor(p) >= 0);
@@ -424,16 +425,24 @@ async function renderDia(root, ctx, ruta = 'hoja') {
     idx = Math.min(Math.max(0, idx), N - 1);
     let fresco = true;
     const prog = barraProgreso(0, 'Producto que estás contando');
-    const arriba = h('small', {});
+    const arriba = h('small', { class: 'gd-modo' });
     const lugar = h('p', { class: 'gd-lugar', 'data-guiada': 'lugar' });
     const fifoEl = h('div', { class: 'gd-fifo', 'data-guiada': 'fifo' });
     const lugares = [...sectores.keys()];
     const q = h('span', { class: 'gd-q', 'data-guiada': 'n' });
     const nombre = h('h1', { class: 'gd-prod', 'data-guiada': 'producto' });
+    const cod = h('span', { class: 'gd-cod', 'data-guiada': 'codigo' });
     const donde = h('span', { class: 'gd-where' });
     const val = h('div', { class: 'gd-val', 'data-guiada': 'valor', 'aria-live': 'polite' });
     const ant = h('p', { class: 'gd-last', 'data-guiada': 'anterior' });
     const cta = h('button', { class: 'btn btn-primary btn-block gd-cta', type: 'button', 'data-guiada': 'siguiente' });
+    const noHay = h('button', { class: 'btn gd-nohay', type: 'button', 'data-guiada': 'no-hay', text: 'No hay' });
+    // Borrador: solo en este equipo. Se muestra la hora del último guardado (se actualiza con cada tecla).
+    const guardadoEl = h('p', { class: 'gd-guardado', 'data-guiada': 'guardado' });
+    const hhmm = (t) => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const marcarGuardado = (t) => { guardadoEl.textContent = 'Se guarda solo en este celular' + (t ? ' · ' + hhmm(t) : ''); };
+    marcarGuardado((lsGet(claveBorr(modo)) || {}).t);
+    alGuardarBorr = (t) => { if (guardadoEl.isConnected) marcarGuardado(t); else alGuardarBorr = null; };
     const atras = h('button', { class: 'btn btn-text', type: 'button', 'data-guiada': 'anterior-btn' }, icon('atras', 18), 'Anterior');
     const aLista = h('button', { class: 'btn btn-text', type: 'button', 'data-guiada': 'lista', text: 'Ver lista' });
     const conf = h('div', { class: 'gd-confirma', hidden: true });
@@ -457,10 +466,17 @@ async function renderDia(root, ctx, ruta = 'hoja') {
       q.textContent = `${idx + 1} de ${N}`;
       prog.set((idx + 1) / N);
       nombre.textContent = p.nombre;
-      donde.textContent = esBulto(p) ? textoBulto(p) : ''; // el lugar ya está en el encabezado
+      // Nombres largos: letra más chica para que entre en la etiqueta sin cortarse.
+      nombre.classList.toggle('is-largo', p.nombre.length > 12 && p.nombre.length <= 24);
+      nombre.classList.toggle('is-muy-largo', p.nombre.length > 24);
+      cod.textContent = p.codigo ? String(p.codigo) : '';
+      cod.hidden = !p.codigo;
+      // Unidad en la que se cuenta (y el bulto, si tiene); el lugar ya está en el encabezado.
+      donde.textContent = [uDe(p, 2), esBulto(p) ? textoBulto(p) : ''].filter(Boolean).join(' · ');
       ant.textContent = textoAnterior(p);
-      cta.textContent = guardando ? 'Guardando…' : idx < N - 1 ? `Siguiente: ${orden[idx + 1].nombre}` : (esAp ? 'Terminar apertura' : 'Terminar cierre');
-      cta.disabled = guardando;
+      cta.textContent = guardando ? 'Guardando…' : idx < N - 1 ? 'Siguiente →' : (esAp ? 'Terminar apertura' : 'Terminar cierre');
+      cta.setAttribute('aria-label', idx < N - 1 ? `Siguiente: ${orden[idx + 1].nombre}` : cta.textContent);
+      cta.disabled = guardando; noHay.disabled = guardando;
       atras.disabled = idx === 0;
       pintarValor();
     };
@@ -473,6 +489,8 @@ async function renderDia(root, ctx, ruta = 'hoja') {
     } });
     const siguiente = () => { if (guardando) return; guardarBorr(modo); if (idx < N - 1) { idx++; guardarBorr(modo); pintarProd(); } else terminar(false); };
     cta.addEventListener('click', siguiente);
+    // "No hay": cuenta 0 y pasa al siguiente.
+    noHay.addEventListener('click', () => { if (guardando) return; vals.set(orden[idx].id, '0'); fresco = false; pintarValor(); siguiente(); });
     atras.addEventListener('click', () => { if (idx > 0) { idx--; guardarBorr(modo); pintarProd(); } });
     aLista.addEventListener('click', () => { guardarBorr(modo); vista = 'lista'; pintar(); window.scrollTo(0, 0); });
     if (atajo) atajo.addEventListener('click', () => terminar(false));
@@ -482,10 +500,17 @@ async function renderDia(root, ctx, ruta = 'hoja') {
       vals.set(p.id, aplicarTecla(vals.get(p.id) ?? '', k, fresco));
       fresco = false; guardarBorr(modo); pintarValor();
     } });
+    // Etiqueta de depósito: encabezado grafito (dónde va, n de N y avance), la etiqueta amarilla del estante con el
+    // producto, el número contado y abajo, fijo, el teclado con "No hay" y "Siguiente →".
     mount(root, h('section', { class: 'gd', 'data-modo': modo, 'aria-label': esAp ? 'Apertura' : 'Cierre' },
-      h('div', { class: 'gd-top' }, arriba, lugar, prog.el),
-      h('div', { class: 'gd-nav' }, atras, q, aLista),
-      h('div', {}, nombre, donde, fifoEl), val, ant, tecl, conf, cta, atajo));
+      h('header', { class: 'gd-top' },
+        h('div', { class: 'gd-top-r' }, arriba, q),
+        lugar, prog.el,
+        h('div', { class: 'gd-nav' }, atras, aLista)),
+      h('div', { class: 'gd-cuerpo' },
+        h('div', { class: 'gd-etiqueta' }, cod, nombre, donde),
+        fifoEl, ant, val, guardadoEl, conf, atajo),
+      h('div', { class: 'gd-abajo' }, tecl, h('div', { class: 'gd-acc' }, noHay, cta))));
     pintarProd();
   }
 

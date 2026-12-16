@@ -87,7 +87,8 @@ const UMO = ['coca', 'cerveza', 'limon', 'servilleta', 'chorizo', 'molleja', 'mo
     ok(await txt(p, '[data-guiada="n"]') === `1 de ${total}`, `${n}: "1 de ${total}"`);
     const prod1 = await txt(p, '[data-guiada="producto"]');
     ok(/^Ayer quedaron /.test(await txt(p, '[data-guiada="anterior"]')), `${n}: apertura muestra "Ayer quedaron N" · ${await txt(p, '[data-guiada="anterior"]')}`);
-    ok(/^Siguiente: /.test(await txt(p, '[data-guiada="siguiente"]')), `${n}: botón "Siguiente: <producto>"`);
+    ok(await txt(p, '[data-guiada="siguiente"]') === 'Siguiente →' && /^Siguiente: .+/.test(await p.locator('[data-guiada="siguiente"]').getAttribute('aria-label')), `${n}: botón "Siguiente →" (el próximo producto queda en aria-label)`);
+    ok(await txt(p, '[data-guiada="codigo"]') === 'C-001', `${n}: la etiqueta muestra el código del producto · ${await txt(p, '[data-guiada="codigo"]')}`);
     const lugar = await p.locator('[data-guiada="lugar"]').textContent();
     ok(lugar === 'Barra1 de 4 acá', `${n}: encabezado de lugar con el avance ahí · ${lugar}`);
     const fifo1 = await p.locator('[data-guiada="fifo"] [data-fifo]').evaluateAll(xs => xs.map(x => x.textContent));
@@ -102,6 +103,12 @@ const UMO = ['coca', 'cerveza', 'limon', 'servilleta', 'chorizo', 'molleja', 'mo
     ok((await txt(p, '[data-guiada="valor"]')).startsWith('1,5'), `${n}: coma decimal (1,5)`);
     await tecla(p, 'borrar');
     ok((await txt(p, '[data-guiada="valor"]')).startsWith('1,'), `${n}: borrar saca el último dígito`);
+    // "No hay": cuenta 0 y pasa al siguiente; el borrador muestra la hora en que se guardó.
+    await p.locator('[data-guiada="no-hay"]').click();
+    ok(await txt(p, '[data-guiada="n"]') === `3 de ${total}`, `${n}: "No hay" pasa al siguiente`);
+    await p.locator('[data-guiada="anterior-btn"]').click();
+    ok((await txt(p, '[data-guiada="valor"]')).startsWith('0'), `${n}: "No hay" deja el producto en 0`);
+    ok(/^Se guarda solo en este celular · \d\d:\d\d$/.test(await txt(p, '[data-guiada="guardado"]')), `${n}: "Se guarda solo en este celular · hh:mm" · ${await txt(p, '[data-guiada="guardado"]')}`);
     await p.locator('[data-guiada="anterior-btn"]').click();
     ok(await txt(p, '[data-guiada="producto"]') === prod1 && (await txt(p, '[data-guiada="valor"]')).startsWith('5'), `${n}: Anterior vuelve con el mismo valor`);
     if (ancho === 390) ok(await sinDesborde(p), `${n}: guiada sin desborde`);
