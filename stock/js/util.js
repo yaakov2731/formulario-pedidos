@@ -51,6 +51,18 @@ export function parseNum(s) {
   return Number.isFinite(v) ? v : null;
 }
 
+// Suma escrita con el teclado del conteo: "4+3,5+1" → { terminos: [4, 3.5, 1], total: 8.5 }. Los términos vacíos (un
+// "+" al final) no cuentan. Sin "+" o con un término que no se entiende → null.
+export function sumaDeTexto(texto) {
+  const t = String(texto == null ? '' : texto).replace(/\s/g, '');
+  if (!t.includes('+')) return null;
+  const partes = t.split('+').filter(x => x !== '');
+  if (!partes.length) return null;
+  const terminos = partes.map(x => (x === ',' ? 0 : parseNum(x)));
+  if (terminos.some(x => x === null || x < 0)) return null;
+  return { terminos, total: Math.round(terminos.reduce((a, x) => a + x, 0) * 1000) / 1000 };
+}
+
 // Montos en pesos: "480.000" son 480 mil (punto de miles sin coma decimal); el resto como parseNum.
 export const parseMonto = (s) => (/^\$?\s*\d{1,3}(\.\d{3})+$/.test(String(s == null ? '' : s).trim()) ? Number(String(s).replace(/[^\d]/g, '')) : parseNum(String(s == null ? '' : s).replace(/^\$\s*/, '')));
 export function groupBy(arr, fn) {

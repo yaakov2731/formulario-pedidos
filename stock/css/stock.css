@@ -2577,3 +2577,14 @@ body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; 
 .llego-remito { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px; border-radius: 6px; background: var(--grafito-2, #33393E); color: #FFFFFF; font-weight: 600; font-size: 15px; text-decoration: none; }
 .llego-barra .llego-btn { width: 100%; min-height: 54px; margin: 0; font-size: 18px; }
 @media (min-width: 820px) { .app:not(.no-nav) .llego-barra { left: 236px; bottom: 0; padding-left: max(var(--gutter), calc((100vw - 236px - 728px) / 2)); padding-right: max(var(--gutter), calc((100vw - 236px - 728px) / 2)); } }
+
+/* ---- A · Teclado con "+" (sumar lo que hay en dos lugares): 4 columnas, "+" alto a la derecha y el 0 doble ---- */
+.tecl.con-mas { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "k1 k2 k3 kb" "k4 k5 k6 kp" "k7 k8 k9 kp" "kc k0 k0 kp"; }
+.tecl.con-mas [data-tecla="1"] { grid-area: k1; } .tecl.con-mas [data-tecla="2"] { grid-area: k2; } .tecl.con-mas [data-tecla="3"] { grid-area: k3; }
+.tecl.con-mas [data-tecla="4"] { grid-area: k4; } .tecl.con-mas [data-tecla="5"] { grid-area: k5; } .tecl.con-mas [data-tecla="6"] { grid-area: k6; }
+.tecl.con-mas [data-tecla="7"] { grid-area: k7; } .tecl.con-mas [data-tecla="8"] { grid-area: k8; } .tecl.con-mas [data-tecla="9"] { grid-area: k9; }
+.tecl.con-mas [data-tecla="0"] { grid-area: k0; } .tecl.con-mas [data-tecla=","] { grid-area: kc; } .tecl.con-mas [data-tecla="borrar"] { grid-area: kb; }
+.tecl.con-mas [data-tecla="+"] { grid-area: kp; font-size: 30px; }
+.gd-abajo .tecl [data-tecla="+"] { background: #4A5257; }
+.gd-val.con-suma { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.gd-suma { flex: 1 0 100%; font: 500 18px/1.3 var(--font-num); color: var(--text-2); overflow-wrap: anywhere; }

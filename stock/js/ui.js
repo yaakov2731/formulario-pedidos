@@ -324,18 +324,21 @@ export function barraProgreso(fraccion = 0, etiqueta = 'Avance') {
 }
 
 // Teclado propio de 12 teclas (1–9, coma, 0, borrar): no abre el teclado del teléfono ni enfoca un campo.
-// onTecla('0'…'9' | ',' | 'borrar'). En la PC también anda con el teclado físico (números, coma o punto, Backspace) y
-// Enter llama a onEnter. Se desengancha solo cuando el teclado sale de la pantalla.
-export function teclado({ onTecla, onEnter } = {}) {
-  const teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'borrar'];
-  const el = h('div', { class: 'tecl', role: 'group', 'aria-label': 'Teclado' }, teclas.map(k => h('button', { type: 'button', 'data-tecla': k, 'aria-label': k === 'borrar' ? 'Borrar' : k === ',' ? 'Coma' : k,
+// onTecla('0'…'9' | ',' | 'borrar' | '+'). En la PC también anda con el teclado físico (números, coma o punto, Backspace,
+// y "+" si está la tecla) y Enter llama a onEnter. Se desengancha solo cuando el teclado sale de la pantalla.
+// extra: ['+'] suma la tecla "Sumar" (opcional: quien no la pide sigue con las 12 de siempre).
+export function teclado({ onTecla, onEnter, extra = [] } = {}) {
+  const conMas = extra.includes('+');
+  const teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'borrar', ...(conMas ? ['+'] : [])];
+  const nombre = (k) => (k === 'borrar' ? 'Borrar' : k === ',' ? 'Coma' : k === '+' ? 'Sumar' : k);
+  const el = h('div', { class: 'tecl' + (conMas ? ' con-mas' : ''), role: 'group', 'aria-label': 'Teclado' }, teclas.map(k => h('button', { type: 'button', 'data-tecla': k, 'aria-label': nombre(k),
     on: { click: () => onTecla && onTecla(k) } }, k === 'borrar' ? icon('borrar', 24) : k)));
   const fisico = (e) => {
     if (!el.isConnected) { document.removeEventListener('keydown', fisico); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
     const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
     let k = null;
-    if (/^[0-9]$/.test(e.key)) k = e.key; else if (e.key === ',' || e.key === '.') k = ','; else if (e.key === 'Backspace') k = 'borrar';
+    if (/^[0-9]$/.test(e.key)) k = e.key; else if (e.key === ',' || e.key === '.') k = ','; else if (e.key === 'Backspace') k = 'borrar'; else if (e.key === '+' && conMas) k = '+';
     if (k) { e.preventDefault(); if (onTecla) onTecla(k); } else if (e.key === 'Enter' && onEnter && !(t && t.closest && t.closest('button, a'))) { e.preventDefault(); onEnter(); }
   };
   document.addEventListener('keydown', fisico);
@@ -343,8 +346,23 @@ export function teclado({ onTecla, onEnter } = {}) {
 }
 // Aplica una tecla a un texto de número ("12,5"). fresco = el valor todavía no se tocó en esta pantalla: la primera
 // tecla lo reemplaza (como una calculadora).
+// Con sumas ("4+3,5+1", sin espacios) las teclas trabajan sobre el último término; "+" suma un término nuevo (también
+// sobre lo precargado: es "agregar a lo que había"). Ver sumaDeTexto (util.js) para el total.
 export function aplicarTecla(texto, k, fresco = false) {
-  let t = fresco ? '' : String(texto || '');
+  if (k === '+') {
+    const s = String(texto || '');
+    if (!s || /[+,]$/.test(s) || s.length >= 40) return s;
+    return s + '+';
+  }
+  const todo = fresco ? '' : String(texto || '');
+  const corte = todo.lastIndexOf('+');
+  if (corte >= 0) {
+    const previo = todo.slice(0, corte + 1);
+    if (k === 'borrar' && todo.endsWith('+')) return todo.slice(0, -1);
+    if (todo.length >= 40 && k !== 'borrar') return todo;
+    return previo + aplicarTecla(todo.slice(corte + 1), k, false);
+  }
+  let t = todo;
   if (k === 'borrar') return fresco ? '' : t.slice(0, -1);
   if (k === ',') { if (t.includes(',')) return t; return (t || '0') + ','; }
   if (t === '0') t = '';

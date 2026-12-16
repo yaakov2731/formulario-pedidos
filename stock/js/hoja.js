@@ -7,7 +7,7 @@
 //   sin 0032 se guarda por sector con hoja_contar). El encargado nunca ve plata.
 // Shopping (no elabora): la hoja por sector de antes (Apertura → Durante el día → Cierre), sin cambios.
 // Los sectores son los lugares del local (0025_lugares.sql); si no hay, la hoja es una sola para todo el local.
-import { mount, h, tokens, fmtNum, parseNum, porTexto, lsGet, lsSet, lsDel, esCarta, esBulto, factorDe, plural, fechaLarga, porLugar, SIN_LUGAR, jornadaISO, elabora, textoBulto, norm, enBultos, sumarDias, hoyISO, esFlorida, entregaHoy } from './util.js';
+import { mount, h, tokens, fmtNum, parseNum, porTexto, lsGet, lsSet, lsDel, esCarta, esBulto, factorDe, plural, fechaLarga, porLugar, SIN_LUGAR, jornadaISO, elabora, textoBulto, norm, enBultos, sumarDias, hoyISO, esFlorida, entregaHoy, sumaDeTexto } from './util.js';
 import { swr, cargarCatalogo, cargarLocales, hojaDelDia, hojaContar, hojaAnotar, hojaBorrar, hojaGuardar, sinHojaSQL, mensajeError, datosReposicion, misOrdenes, cargarProveedoresBasico, entradasRecientes } from './api.js';
 import { buscar as buscarProds, frecuencia, anotarUso } from './busqueda.js';
 import { esqueleto, vacio, banner, toast, icon, hoja as hojaModal, stepper, tituloGrande, botonFijo, teclado, aplicarTecla, barraProgreso } from './ui.js';
@@ -335,10 +335,14 @@ async function renderDia(root, ctx, ruta = 'hoja') {
   let guardando = false, confirmar = false;
   const claveBorr = (tipo) => `hoja-dia:${lid}:${fecha}:${tipo}`;
   let vals = new Map();
+  // Sumas escritas en la guiada ("4+3,5+1"), aparte: en vals queda siempre el TOTAL como texto, así la lista, valor() y
+  // hojaGuardar no cambian. Se guardan en el borrador con la clave e.
+  let exprs = new Map();
 
   function cargarValores(tipo) {
     const b = lsGet(claveBorr(tipo));
     vals = new Map();
+    exprs = new Map(Object.entries((b && b.e) || {}).filter(([, x]) => sumaDeTexto(x)));
     posGuardada = b && Number.isInteger(b.i) ? b.i : null;
     if (b && b.v) { for (const [k, v] of Object.entries(b.v)) vals.set(k, v); return; }
     const g = guardado(tipo);
@@ -347,7 +351,7 @@ async function renderDia(root, ctx, ruta = 'hoja') {
   }
   // Borrador en este equipo (hoja-dia:<local>:<fecha>:<tipo>): valores y, en la guiada, por qué producto iba.
   let alGuardarBorr = null; // la guiada muestra "Se guarda solo en este celular · hh:mm"
-  const guardarBorr = (tipo) => { lsSet(claveBorr(tipo), { t: Date.now(), v: Object.fromEntries(vals), i: idx }); if (alGuardarBorr) alGuardarBorr(Date.now()); };
+  const guardarBorr = (tipo) => { lsSet(claveBorr(tipo), { t: Date.now(), v: Object.fromEntries(vals), e: Object.fromEntries(exprs), i: idx }); if (alGuardarBorr) alGuardarBorr(Date.now()); };
   const lleno = (p) => vals.has(p.id) && vals.get(p.id) !== '';
   const valor = (p) => (lleno(p) ? parseNum(vals.get(p.id)) : null);
   const valido = (p) => !lleno(p) || (valor(p) !== null && valor(p) >= 0);
@@ -450,7 +454,11 @@ async function renderDia(root, ctx, ruta = 'hoja') {
     const pintarValor = () => {
       const p = orden[idx];
       const v = vals.get(p.id) ?? '';
-      val.replaceChildren(v === '' ? '–' : v, h('small', { text: uDe(p, v === '' ? 2 : valor(p)) }));
+      const ex = exprs.get(p.id);
+      // Con suma: "4 + 3,5 + 1 = 8,5 kg" (lo escrito chico y el total grande).
+      const suma = ex ? h('span', { class: 'gd-suma', 'data-guiada': 'suma', text: ex.replace(/\+/g, ' + ') + ' =' }) : null;
+      val.replaceChildren(...(suma ? [suma, ' '] : []), v === '' ? '–' : v, h('small', { text: uDe(p, v === '' ? 2 : valor(p)) }));
+      val.classList.toggle('con-suma', !!suma);
       val.classList.toggle('is-vacio', v === '');
       if (atajo) { const c = activos.filter(corregido).length; atajo.textContent = c ? `Confirmar apertura (${c} ${c === 1 ? 'corregido' : 'corregidos'})` : 'Todo igual, confirmar apertura'; atajo.disabled = guardando; }
     };
@@ -490,14 +498,17 @@ async function renderDia(root, ctx, ruta = 'hoja') {
     const siguiente = () => { if (guardando) return; guardarBorr(modo); if (idx < N - 1) { idx++; guardarBorr(modo); pintarProd(); } else terminar(false); };
     cta.addEventListener('click', siguiente);
     // "No hay": cuenta 0 y pasa al siguiente.
-    noHay.addEventListener('click', () => { if (guardando) return; vals.set(orden[idx].id, '0'); fresco = false; pintarValor(); siguiente(); });
+    noHay.addEventListener('click', () => { if (guardando) return; vals.set(orden[idx].id, '0'); exprs.delete(orden[idx].id); fresco = false; pintarValor(); siguiente(); });
     atras.addEventListener('click', () => { if (idx > 0) { idx--; guardarBorr(modo); pintarProd(); } });
     aLista.addEventListener('click', () => { guardarBorr(modo); vista = 'lista'; pintar(); window.scrollTo(0, 0); });
     if (atajo) atajo.addEventListener('click', () => terminar(false));
-    const tecl = teclado({ onEnter: siguiente, onTecla: (k) => {
+    const tecl = teclado({ extra: ['+'], onEnter: siguiente, onTecla: (k) => {
       if (guardando) return;
       const p = orden[idx];
-      vals.set(p.id, aplicarTecla(vals.get(p.id) ?? '', k, fresco));
+      const nuevo = aplicarTecla(exprs.get(p.id) ?? vals.get(p.id) ?? '', k, fresco);
+      const suma = sumaDeTexto(nuevo);
+      if (suma) { exprs.set(p.id, nuevo); vals.set(p.id, numTx(suma.total)); }
+      else { exprs.delete(p.id); vals.set(p.id, nuevo); }
       fresco = false; guardarBorr(modo); pintarValor();
     } });
     // Etiqueta de depósito: encabezado grafito (dónde va, n de N y avance), la etiqueta amarilla del estante con el
@@ -558,8 +569,8 @@ async function renderDia(root, ctx, ruta = 'hoja') {
         sub.textContent = esAp && corregido(p) ? `${precarga.recep ? 'Quedó + llegó' : 'Quedaron'} ${numTx(base(p))} ${uDe(p, base(p))}` : (bul ? '= ' + bul : (esBulto(p) ? textoBulto(p) : ''));
         actualizar();
       };
-      const poner = (v) => { vals.set(p.id, v); inp.value = v; guardarBorr(modo); refrescar(); };
-      inp.addEventListener('input', () => { vals.set(p.id, inp.value.trim()); guardarBorr(modo); refrescar(); });
+      const poner = (v) => { vals.set(p.id, v); exprs.delete(p.id); inp.value = v; guardarBorr(modo); refrescar(); };
+      inp.addEventListener('input', () => { vals.set(p.id, inp.value.trim()); exprs.delete(p.id); guardarBorr(modo); refrescar(); });
       inp.addEventListener('focus', () => inp.select());
       const paso = pasoDe(p);
       const menos = h('button', { class: 'cd-pm', type: 'button', 'aria-label': 'Menos · ' + p.nombre, on: { click: () => poner(numTx(Math.max(0, (valor(p) || 0) - paso))) } }, icon('menos', 16));
