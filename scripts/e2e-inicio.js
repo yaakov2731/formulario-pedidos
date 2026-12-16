@@ -163,7 +163,7 @@ function datos() {
   for (const esquema of ['light', 'dark']) {
     const db = datos();
     const { c, p } = await abrir(390, db, '#/hoy', { esquema, quien: U.umo });
-    await p.waitForSelector('.ct');
+    await p.waitForSelector('.hoy-a');
     ok(await fondo(p) === 'rgb(228, 229, 225)' && await p.evaluate(() => getComputedStyle(document.querySelector('.tabbar')).backgroundColor) === 'rgb(29, 33, 37)', `encargado (${esquema}): "Etiqueta de depósito": piso #E4E5E1 y barra grafito aunque el teléfono esté en ${esquema === 'light' ? 'claro' : 'oscuro'}`);
     ok(await p.evaluate(() => localStorage.getItem('stock:rol')) === 'encargado' && await p.evaluate(() => document.querySelector('meta[name="theme-color"]').content) === '#1D2125', `encargado (${esquema}): el rol queda en el equipo (sin parpadeo al volver) y la barra del sistema en grafito`);
     ok(!(await p.evaluate(() => document.documentElement.dataset.modulo)), `encargado (${esquema}): sin módulos de color`);

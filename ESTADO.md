@@ -2,7 +2,7 @@
 
 Actualizado: 16 de diciembre de 2026 (temas por rol A/B). Coordinador: Claude Code. Rama: `claude/project-thread-8okmmf`.
 
-## Temas por rol: A "Etiqueta de depósito" (encargado) y B "Pase de cocina" (gerencia) (16/12/2026, rama `claude/project-thread-8okmmf`, sin push ni PR)
+## Temas por rol: A "Etiqueta de depósito" (encargado) y B "Pase de cocina" (gerencia) (16/12/2026, rama `claude/project-thread-8okmmf`, PR #103)
 - Elección del dueño sobre maquetas. Entrar y administración siguen con el tema base. Sin SQL ni cambios en api.js.
 - Tema: tokens al final de `stock.css` por `:root[data-rol]`. A: piso #E4E5E1, grafito #1D2125 (barra de pestañas, encabezado y zona de abajo), amarillo #F4CE3A con texto grafito, IBM Plex Sans Condensed + IBM Plex Mono (cantidades). B: hueso #EDEBE5, azul #24408E, naranja #B86A00 solo de franja, Space Grotesk + Inter. `index.html` pinta el rol guardado (`stock:rol`) antes de arrancar; `main.js` lo guarda al entrar y lo borra al salir; barra del sistema por rol. `sw.js`: letras de Google con caché propio (la versión la sigue poniendo el deploy).
 - A · conteo guiado (`hoja.js`): etiqueta amarilla con código y nombre grande, "No hay" (0 y sigue), "Siguiente →" (el próximo producto queda en aria-label), "Se guarda solo en este celular · hh:mm"; teclado con "+" opcional (`teclado({ extra })`), la suma va en el borrador (clave `e`) y en `vals` queda el total (`sumaDeTexto` en util.js).
@@ -10,6 +10,14 @@ Actualizado: 16 de diciembre de 2026 (temas por rol A/B). Coordinador: Claude Co
 - B · Paso 1 (`g-pedidos.js`): franja "Cierre de pedidos · miércoles · faltan N h/d" (`textoCierrePedidos`, `DIA_CIERRE`), tickets en grilla (1 columna en celular), franja azul/naranja (>1 día), ticket punteado por local sin pedido con "Avisar por WhatsApp" (usa `avisos_whatsapp` del local si existe, si no `wa.me/?text=`), pie "X de Y locales pidieron · N productos" + "Armar por proveedor →". Paso 2: fila de proveedores, cabecera azul con entrega, acciones abajo (mismos textos).
 - Pruebas: ver el reporte del PR. Capturas: `/mnt/project-files/stock-ab/antes/` y `/despues/`.
 - Próximo paso: revisar capturas con el dueño, probar en el teléfono y mergear.
+
+## Hoy del encargado, opción A "Lo que sigue arriba" (09/12/2026, rama `claude/project-thread-kv6ib0`)
+- El dueño eligió la A entre 3 mockups (https://claude.ai/artifact/9TmFYX5w722iWkVwjga6LN). Sin SQL.
+- `stock/js/hoy.js`: misma lógica de tareas; cambia el armado: "Hola, <nombre>" con "n de N" y barra de avance, tarjeta roja "Ahora" (primera tarea del momento actual, `data-principal` + `data-tarea` + `data-momento`, botón Empezar), "Después" con el resto en orden del turno y el momento a la izquierda (el cierre antes de las 18 h queda sin enlace, `data-espera`), lo hecho en verde (`data-hecho`), accesos Elaborados/Mensajes al pie. Ya no usa `lineaTurno` ni `cajaTurno` (siguen en ui.js).
+- CSS: bloque "Hoy del encargado, opción A" al final de `stock.css`.
+- Pruebas: verify-stock, verify-v2, e2e-hoy, e2e-guiado, e2e-llego, e2e-mensajes OK (tests ajustados al nuevo armado). e2e-stock ahora Todo OK: el 404 de siempre era `rpc/contar_local` sin mock (gerencia → Stock → Contar); se agregó el mock como la función real.
+- Capturas: `/mnt/project-files/hoy-opcion-a/`.
+- PR #102 mergeado 16/12/2026; falta probar en el teléfono de un encargado.
 
 ## Mensajes con tildes, reemplazan a Notas (04/12/2026, rama `claude/project-thread-2jmq2x`)
 - Pedido del dueño: Notas como WhatsApp, con tildes de leído y que salga como pop-up para motivar al equipo.

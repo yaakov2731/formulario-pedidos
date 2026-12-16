@@ -155,21 +155,19 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
   ] };
   for (const ancho of [390, 1366]) {
     const { c, p } = await abrir(ancho, U_ENC, dbEnc, LUNES, '#/hoy');
-    await p.waitForSelector('.hoy-turno');
+    await p.waitForSelector('.hoy-a');
     if (ancho === 390) {
       ok(/^Hola, Lucas$/i.test(await p.locator('.hoy-top .titulo').textContent()), 'encargado: abre en Hoy ("Hola, Lucas")');
-      const linea = await p.locator('.lt-m').evaluateAll(xs => xs.map(x => x.textContent.trim() + ':' + x.className.replace('lt-m is-', '')));
-      ok(linea.join(' ') === 'Apertura:hecho Servicio:pendiente Cierre:ahora', 'encargado (lunes 19 h, ya abrió): línea del turno Apertura ✓ → Servicio → Cierre ahora · ' + linea.join(' '));
-      const cajas = await p.locator('.ct').evaluateAll(xs => xs.map(x => x.querySelector('.ct-h span').textContent + ' ' + x.querySelector('.ct-h em').textContent));
-      ok(cajas.join(' | ') === 'Apertura 1 / 1 | Servicio 0 / 2 | Cierre 0 / 1', 'encargado: una caja por momento con contador n / n · ' + cajas.join(' | '));
+      ok(/^1 de 4$/.test((await p.locator('.hoy-cuenta').innerText()).trim()) && await p.locator('.hoy-a .prog').count() === 1, 'encargado: "1 de 4" y barra de avance · ' + (await p.locator('.hoy-cuenta').innerText()));
+      ok(/^Ahora Cerrar el día/.test((await texto(p, '.hoy-ahora'))[0]) && await p.locator('.hoy-ahora').getAttribute('data-momento') === 'cierre', 'encargado (lunes 19 h, ya abrió): tarjeta "Ahora" con Cerrar el día · ' + (await texto(p, '.hoy-ahora'))[0]);
       const tareas = await p.locator('[data-tarea]').evaluateAll(xs => xs.map(x => x.getAttribute('data-tarea')));
-      ok(tareas.join(',') === 'pedir,llego,cerrar', 'encargado: checklist en orden del turno (pedido → recibir mercadería → cerrar) · ' + tareas.join(','));
-      const txt = await texto(p, '[data-tarea]');
-      ok(/^Pedir para la semana Por proveedor · cierra el miércoles/.test(txt[0]) && /^Llegó mercadería Barcena llega hoy · marcá lo que vino/.test(txt[1]) && /^Cerrar el día/.test(txt[2]), 'encargado: textos de las tareas · ' + txt.join(' / '));
+      ok(tareas.join(',') === 'cerrar,pedir,llego', 'encargado: primero lo de ahora y después el resto en orden del turno (pedido → recibir mercadería) · ' + tareas.join(','));
+      const txt = await texto(p, '.hoy-l [data-tarea]');
+      ok(/^Servicio Pedir para la semana Por proveedor · cierra el miércoles/.test(txt[0]) && /^Servicio Llegó mercadería Barcena llega hoy · marcá lo que vino/.test(txt[1]) && txt.length === 2, 'encargado: "Después" con el momento a la izquierda · ' + txt.join(' / '));
       ok(await p.locator('[data-principal]').getAttribute('data-principal') === 'cerrar' && /is-main/.test(await p.locator('[data-principal]').getAttribute('class')) && await p.locator('[data-principal]').getAttribute('href') === '#/cierre', 'encargado: botón grande con la primera tarea del momento actual (Cerrar el día → #/cierre)');
       ok(await p.locator('[data-tarea="cerrar"]').getAttribute('href') === '#/cierre' && await p.locator('[data-tarea="pedir"]').getAttribute('href') === '#/pedir', 'encargado: Cerrar → #/cierre, Pedir → #/pedir');
-      ok(/^Abrir el local 10:05 · 1 de \d+/i.test((await texto(p, '[data-hecho]')).join(' ')) && await p.locator('.ct-i.is-hecho .ct-tilde svg').count() === 1, 'encargado: lo hecho queda tildado en su caja, con la hora y n de n · ' + (await texto(p, '[data-hecho]')).join(' '));
-      ok((await texto(p, '[data-acceso]')).map(t => t.split(' ')[0]).join('|').toLowerCase() === 'elaborados|mensajes', 'encargado: Servicio con accesos a Elaborados y Mensajes');
+      ok(/^Abrir el local · 10:05 · 1 de \d+/i.test((await texto(p, '[data-hecho]')).join(' ')) && await p.locator('.hoy-ok .hoy-ok-i svg').count() === 1, 'encargado: lo hecho queda en verde con la hora y n de n · ' + (await texto(p, '[data-hecho]')).join(' '));
+      ok((await texto(p, '[data-acceso]')).map(t => t.split(' ')[0]).join('|').toLowerCase() === 'elaborados|mensajes', 'encargado: accesos a Elaborados y Mensajes al pie');
       ok(!/\$|precio|costo|m[ií]nimo|\bpar\b|merma/i.test(await p.locator('#view').innerText()), 'encargado: sin plata, mínimo, par ni merma');
       ok((await texto(p, '.tabbar .tab')).join('|').toLowerCase() === 'hoy|pedidos|más', 'encargado: barra Hoy · Pedidos · Más');
       ok(await sinDesborde(p), 'encargado 390: sin desbordes ni texto cortado');
@@ -182,7 +180,7 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
       ok(await p.evaluate(() => location.hash) === '#/cierre' && await p.locator('.tab.is-active').textContent() === 'Hoy', 'Cerrar el día lleva al cierre guiado (pestaña Hoy)');
       await shot(p, 'hoy-encargado-tarea-390');
       await p.locator('.volver-hoy').click();
-      await p.waitForSelector('.hoy-turno');
+      await p.waitForSelector('.hoy-a');
       ok(await p.locator('.hoy-top').count() === 1 && await p.locator('.tab.is-active').textContent() === 'Hoy', '"‹ Hoy" vuelve a Hoy');
       await p.locator('.tab[data-nav="mas"]').click(); await p.waitForSelector('.mas-link');
       ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Hoja del día|Mensajes|Facturas', 'encargado: Más con la hoja, Mensajes y Facturas (pedir está en Pedidos) · ' + (await texto(p, '.mas-link .lg-n')).join('|'));
@@ -206,10 +204,10 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
   const dbShp = { log: [], hoja: [], movs: [], facturas: [], tablero: null, ordenes: [] };
   for (const ancho of [390, 1366]) {
     const { c, p } = await abrir(ancho, U_SHP, dbShp, LUNES9, '#/hoy');
-    await p.waitForSelector('.hoy-turno');
+    await p.waitForSelector('.hoy-a');
     if (ancho === 390) {
       const txt = await texto(p, '[data-tarea]');
-      ok(/^Abrir depósito/.test(txt[0]) && /^Pedir para la semana/.test(txt[1]) && /^Anotar un retiro/.test(txt[2]) && txt.length === 3, 'Shopping: "Abrir depósito", el pedido y Retiros · ' + txt.join(' / '));
+      ok(/^Ahora Abrir depósito/.test(txt[0]) && /^Servicio Pedir para la semana/.test(txt[1]) && /^Anotar un retiro/.test(txt[2]) && txt.length === 3, 'Shopping: "Abrir depósito", el pedido y Retiros · ' + txt.join(' / '));
       ok(await p.locator('[data-tarea="abrir"]').getAttribute('href') === '#/hoja', 'Shopping: Abrir depósito sigue con la hoja por sector');
       ok(await p.locator('[data-principal]').getAttribute('data-principal') === 'abrir', 'Shopping: botón grande para abrir el depósito');
       ok((await texto(p, '.tabbar .tab')).join('|').toLowerCase() === 'hoy|pedidos|más', 'Shopping: barra Hoy · Pedidos · Más');
