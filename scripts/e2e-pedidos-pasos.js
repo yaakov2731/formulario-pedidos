@@ -310,15 +310,16 @@ async function escrituras(c, db) {
     const pill = await p.locator('.pill').innerText();
     ok(/^Revisar pedido · \d+ productos?$/.test(pill.trim()) && !(await p.locator('.pill').isDisabled()), 'barra "Revisar pedido · N productos" · ' + pill.trim());
 
-    // Revisar: lista simple por proveedor, "Otros" para lo sin proveedor, sin cajas de entrega ni monospace.
+    // Revisar: lista simple por proveedor, "Otros" para lo sin proveedor, sin cajas de entrega.
     await p.locator('.pill').click();
     await p.waitForSelector('.grupo-prov');
     const gr = await p.locator('.grupo-prov').evaluateAll(es => es.map(e => ({ prov: e.dataset.prov, t: e.querySelector('.gp-t').innerText, n: e.querySelectorAll('.prod').length })));
     ok(gr.some(g => g.prov === 'Sin proveedor' && g.t === 'Otros (gerencia elige proveedor)') && gr[gr.length - 1].prov === 'Sin proveedor', 'Revisar: "Otros (gerencia elige proveedor)" al final · ' + gr.map(g => g.t + ':' + g.n).join(', '));
     const tRev = await p.locator('#view').innerText();
     ok(!/Entrega:|Corte:|mínimo|\$/.test(tRev), 'Revisar sin "Entrega", "Corte", mínimo ni "$"');
-    const mono = await p.evaluate(() => [...document.querySelectorAll('.grupo-prov .gp-c, .grupo-prov .step-val')].some(e => /JetBrains|mono/i.test(getComputedStyle(e).fontFamily)));
-    ok(!mono, 'Revisar sin monospace');
+    // Etiqueta de depósito: cantidades en IBM Plex Mono (la letra de la etiqueta), nunca la JetBrains Mono vieja.
+    const fams = await p.evaluate(() => [...document.querySelectorAll('.grupo-prov .gp-c, .grupo-prov .step-val')].map(e => getComputedStyle(e).fontFamily));
+    ok(fams.length && !fams.some(f => /JetBrains/i.test(f)) && fams.filter(f => /^"?IBM Plex Mono/.test(f)).length > 0, 'Revisar: cantidades en IBM Plex Mono · ' + [...new Set(fams)].join(' | '));
     ok(await p.locator('#rev-nombre').count() === 0, 'con el nombre guardado no lo pide');
     ok(await p.locator('.grupo-prov .prod .st-compacto .step-u').first().innerText() !== '', 'filas con el control compacto y la unidad');
     ok(await sinDesborde(p), '390: Revisar sin desborde');

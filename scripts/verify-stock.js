@@ -254,10 +254,14 @@ check('deploy.yml publica stock/ y versiona su SW', /cp -r stock\/\. site\/stock
 
   // ---- Rediseño de cero (Guiado para el encargado, Semáforo para gerencia) ----
   const css = read('css/stock.css'), pd = read('js/pedir.js'), gd = read('js/g-decidir.js'), gs = read('js/g-semaforo.js'), gl = read('js/g-local.js');
-  check('rediseño v3 "Acero y comanda": sin Geist ni degradés; un solo tema claro para todos los roles (#E9EAEC, tickets #FFFFFF, texto #141518, rojo #D3361F), Archivo + JetBrains Mono', !/Geist/i.test(css + html + ui) && !/gradient\(/.test(css)
-    && /:root \{\s*color-scheme: light;\s*--bg: #E9EAEC;/.test(css) && /--surface: #FFFFFF;/.test(css) && /--text: #141518;/.test(css) && /--accent: #D3361F;/.test(css) && /--font-num: "JetBrains Mono"/.test(css) && /--title-case: none;/.test(css)
-    && !/:root\[data-rol=/.test(css) && !/:root\[data-modulo=/.test(css) && !/prefers-color-scheme: dark/.test(css)
-    && /family=Archivo:/.test(html) && /JetBrains\+Mono/.test(html) && !/Barlow|Sora|Manrope/.test(html) && /media="print" onload/.test(html) && /dataset\.rol = c\.rol/.test(m4) && /colorBarra\(c\.rol\)/.test(m4));
+  check('temas por rol (dic 2026): base "Acero y comanda" para Entrar y administración (#E9EAEC, rojo #D3361F, Archivo); encargado "Etiqueta de depósito" (#E4E5E1, amarillo #F4CE3A con texto grafito #1D2125, IBM Plex Sans Condensed + IBM Plex Mono) y gerencia "Pase de cocina" (#EDEBE5, azul #24408E, Space Grotesk + Inter); sin Geist, degradés ni modo oscuro', !/Geist/i.test(css + html + ui) && !/gradient\(/.test(css)
+    && /:root \{\s*color-scheme: light;\s*--bg: #E9EAEC;/.test(css) && /--accent: #D3361F;/.test(css) && /--title-case: none;/.test(css)
+    && /:root\[data-rol="encargado"\] \{[^}]*--bg: #E4E5E1;[^}]*--text: #1D2125;[^}]*--accent: #F4CE3A;[^}]*--accent-ink: #1D2125;[^}]*--font: "IBM Plex Sans Condensed"[^}]*--font-num: "IBM Plex Mono"/.test(css)
+    && /:root\[data-rol="gerencia"\] \{[^}]*--bg: #EDEBE5;[^}]*--text: #17181B;[^}]*--accent: #24408E;[^}]*--accent-ink: #FFFFFF;[^}]*--font: "Inter"[^}]*--font-display: "Space Grotesk"/.test(css)
+    && !/:root\[data-modulo=/.test(css) && !/prefers-color-scheme: dark/.test(css)
+    && /family=Archivo:/.test(html) && /IBM\+Plex\+Sans\+Condensed/.test(html) && /IBM\+Plex\+Mono/.test(html) && /Space\+Grotesk/.test(html) && /family=Inter:/.test(html) && !/Barlow|Sora|Manrope/.test(html) && /media="print" onload/.test(html)
+    && /dataset\.rol = c\.rol/.test(m4) && /colorBarra\(c\.rol\)/.test(m4) && /encargado: '#1D2125', gerencia: '#EDEBE5'/.test(m4) && /recordarRol\(''\)/.test(m4)
+    && /localStorage\.getItem\('stock:rol'\)/.test(html) && /fonts\.gstatic\.com/.test(read('sw.js')));
   check('rediseño v3: módulos sin color propio (tickets neutros, Problemas en negro) y el chip de módulo solo marca la pestaña activa en rojo', /--mod-stock: var\(--surface\)/.test(css) && /--mod-problemas: var\(--ink\)/.test(css) && /\.tab\.is-active \.chip-mod \{ background: var\(--accent\); \}/.test(css));
   check('rediseño: contar guiado en hoja.js (teclado propio, sin input) y una sola llamada a hojaGuardar para lista y guiada', /function pintarGuiada/.test(hj) && /teclado\(/.test(hj) && (hj.match(/hojaGuardar\(/g) || []).length === 1
     && /hoja-dia:\$\{lid\}:\$\{fecha\}:\$\{tipo\}/.test(hj) && /Ayer/.test(hj) && /Van en 0/.test(hj) && !/h\('input'[^\n]*gd-/.test(hj));

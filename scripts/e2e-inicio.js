@@ -99,8 +99,8 @@ function datos() {
     ok(pr.n === '2' && pr.t === 'Trento Café sin cierre anoche' && pr.s === 'y 1 más', `${n}: Problemas 2, primero el cierre de Trento · ${JSON.stringify(pr)}`);
     ok(await p.evaluate(() => { const g = document.querySelector('.tm.is-ancho'); return g && g.dataset.mod === 'problemas' && g.getBoundingClientRect().width > document.querySelector('.tm[data-mod="stock"]').getBoundingClientRect().width * 1.5; }), `${n}: Problemas va a lo ancho`);
     const colores = await p.evaluate(() => ['stock', 'pedidos', 'costos', 'recetas', 'problemas'].map(m => getComputedStyle(document.querySelector(`.tm[data-mod="${m}"]`)).backgroundColor));
-    ok(colores.join(' ') === 'rgb(255, 255, 255) rgb(255, 255, 255) rgb(255, 255, 255) rgb(255, 255, 255) rgb(20, 21, 24)', `${n}: v3 tickets blancos y Problemas en negro · ${colores.join(' ')}`);
-    ok(await fondo(p) === 'rgb(241, 242, 244)', `${n}: v3 fondo acero #F1F2F4`);
+    ok(colores.join(' ') === 'rgb(255, 255, 255) rgb(255, 255, 255) rgb(255, 255, 255) rgb(255, 255, 255) rgb(23, 24, 27)', `${n}: Pase de cocina: tickets blancos y Problemas en tinta #17181B · ${colores.join(' ')}`);
+    ok(await fondo(p) === 'rgb(237, 235, 229)' && await p.evaluate(() => document.documentElement.dataset.rol) === 'gerencia', `${n}: gerencia "Pase de cocina": fondo hueso #EDEBE5`);
     ok(!inventado(await txt(p, '#view')), `${n}: Inicio sin NaN, $ 0 ni 0 % inventados`);
     ok(await sinDesborde(p), `${n}: Inicio sin scroll horizontal`);
     await foto(p, `${n}-inicio.png`, false);
@@ -154,17 +154,18 @@ function datos() {
   {
     const { c, p } = await abrir(390, datos(), '#/inicio', { esquema: 'dark' });
     await listo(p);
-    ok(await fondo(p) === 'rgb(241, 242, 244)', 'oscuro: v3 un solo tema claro aunque el teléfono esté en oscuro (#F1F2F4)');
+    ok(await fondo(p) === 'rgb(237, 235, 229)', 'oscuro: gerencia sigue en el tema claro aunque el teléfono esté en oscuro (#EDEBE5)');
     await foto(p, 'celular-inicio-oscuro.png');
     await c.close();
   }
 
-  // ===== Encargado: mismo tema acero que gerencia (v3), sin "$" =====
+  // ===== Encargado: tema "Etiqueta de depósito" (claro aunque el teléfono esté en oscuro), sin "$" =====
   for (const esquema of ['light', 'dark']) {
     const db = datos();
     const { c, p } = await abrir(390, db, '#/hoy', { esquema, quien: U.umo });
     await p.waitForSelector('.ct');
-    ok(await fondo(p) === 'rgb(241, 242, 244)', `encargado (${esquema}): fondo acero #F1F2F4 igual que gerencia aunque el teléfono esté en ${esquema === 'light' ? 'claro' : 'oscuro'}`);
+    ok(await fondo(p) === 'rgb(228, 229, 225)' && await p.evaluate(() => getComputedStyle(document.querySelector('.tabbar')).backgroundColor) === 'rgb(29, 33, 37)', `encargado (${esquema}): "Etiqueta de depósito": piso #E4E5E1 y barra grafito aunque el teléfono esté en ${esquema === 'light' ? 'claro' : 'oscuro'}`);
+    ok(await p.evaluate(() => localStorage.getItem('stock:rol')) === 'encargado' && await p.evaluate(() => document.querySelector('meta[name="theme-color"]').content) === '#1D2125', `encargado (${esquema}): el rol queda en el equipo (sin parpadeo al volver) y la barra del sistema en grafito`);
     ok(!(await p.evaluate(() => document.documentElement.dataset.modulo)), `encargado (${esquema}): sin módulos de color`);
     const tabs = await p.locator('.tabbar .tab span').allInnerTexts();
     ok(tabs.join(' · ').toLowerCase() === 'hoy · pedidos · más', `encargado: barra "Hoy · Pedidos · Más" · ${tabs.join(' · ')}`);

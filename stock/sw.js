@@ -1,6 +1,7 @@
 // App de stock · service worker. Red primero (siempre la última versión publicada), caché como respaldo
-// sin conexión. Nunca intercepta la API de Supabase (otro origen).
+// sin conexión. Nunca intercepta la API de Supabase (otro origen); sólo las letras de Google Fonts.
 const VERSION = 'stock-v1';
+const FUENTES = 'stock-fuentes-v1'; // aparte de VERSION: no se borra en cada publicación
 const SHELL = [
   './', './index.html', './config.js', './manifest.webmanifest', './css/stock.css',
   './vendor/supabase.js', './vendor/xlsx.full.min.js',
@@ -19,13 +20,21 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== FUENTES).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Letras de Google Fonts: caché primero (no cambian) para que el tema se vea igual sin conexión.
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    e.respondWith(caches.open(FUENTES).then(c => c.match(req).then(hit => hit || fetch(req).then(res => {
+      if (res && (res.ok || res.type === 'opaque')) c.put(req, res.clone());
+      return res;
+    }))));
+    return;
+  }
   if (url.origin !== self.location.origin) return;
   const pedir = req.mode === 'navigate'
     ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })

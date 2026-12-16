@@ -2392,3 +2392,110 @@ body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; 
 .vista.entra > :not(.pill, .btn-fijo, .toolbar-fija) { animation: entra-suave 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes entra-suave { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .vista.entra > * { animation: none; } .tab svg { transition: none; } .tab.is-active svg { transform: none; } }
+
+/* =====================================================================================================================
+   Temas por rol (2026-12-16, elegidos por el dueño sobre maquetas). Entrar y administración siguen con el tema de arriba.
+   A · Encargado "Etiqueta de depósito": piso gris cemento, grafito arriba y en la zona de abajo (teclado, acciones),
+   tarjetas blancas de esquina chica, amarillo de etiqueta de estante para lo que hay que hacer (con texto grafito, nunca
+   amarillo como letra). IBM Plex Sans Condensed para leer, IBM Plex Mono para códigos, cantidades y rótulos chicos.
+   B · Gerencia "Pase de cocina": papel hueso, tickets blancos, tinta casi negra y un azul de comanda para la acción;
+   naranja solo como franja o fondo de texto grande. Space Grotesk para títulos y números, Inter para el texto.
+   Contraste ≥ 4,5:1 en texto normal. Sin degradés ni modo oscuro. El rol lo pone main.js (y index.html al arrancar).
+   ===================================================================================================================== */
+:root[data-rol="encargado"] {
+  --bg: #E4E5E1;
+  --bg-2: #D8D9D4;
+  --surface: #FFFFFF;
+  --surface-2: #F3F3F0;
+  --fill: rgba(29, 33, 37, 0.06);
+  --fill-2: rgba(29, 33, 37, 0.10);
+  --sep: #E6E7E3;
+  --line: #CFD1CC;
+  --text: #1D2125;
+  --text-2: #5B6166;
+  --text-3: #5B6166;
+  --accent: #F4CE3A;
+  --accent-deco: #C9A824;
+  --accent-text: #1D2125;
+  --accent-ink: #1D2125;
+  --accent-soft: #FFF6D6;
+  --ink: #1D2125;
+  --ink-text: #FFFFFF;
+  --grafito: #1D2125;
+  --grafito-2: #33393E;
+  --grafito-text: #C3C8CC;
+  --etiqueta-sombra: #C9A824;
+  --done: #2E6B45;
+  --alert: #B3261A;
+  --warn-ink: #6B5000; --warn-soft: #FFF6D6; --warn-line: #E0A800;
+  --cierre-ink: #6B5000;
+  --ok-ink: #2E6B45; --ok-soft: #E2EFE6; --ok-line: #B5D3BF;
+  --bad-ink: #B3261A; --bad-soft: #FBE4DF; --bad-line: #EFB4A8;
+  --parcial: #E0A800;
+  --luz-verde: #2E6B45; --luz-ambar: #E0A800; --luz-rojo: #B3261A;
+  --r-card: 6px; --r-field: 6px; --r-group: 6px;
+  --shadow-1: 0 1px 0 #CFD1CC;
+  --shadow-2: 0 2px 0 #CFD1CC, 0 10px 24px -12px rgba(29, 33, 37, 0.35);
+  --font: "IBM Plex Sans Condensed", "Arial Narrow", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-label: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-num: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+:root[data-rol="gerencia"] {
+  --bg: #EDEBE5;
+  --bg-2: #E2DFD7;
+  --surface: #FFFFFF;
+  --surface-2: #F7F6F2;
+  --fill: rgba(23, 24, 27, 0.05);
+  --fill-2: rgba(23, 24, 27, 0.09);
+  --sep: #ECEAE4;
+  --line: #D9D6CE;
+  --text: #17181B;
+  --text-2: #55585F;
+  --text-3: #55585F;
+  --accent: #24408E;
+  --accent-deco: #24408E;
+  --accent-text: #24408E;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E3E8F4;
+  --ink: #17181B;
+  --ink-text: #FFFFFF;
+  --naranja: #B86A00;
+  --naranja-text: #8A4F00;
+  --naranja-soft: #FBEEDB;
+  --enviado: #6B6E75;
+  --warn-ink: #8A4F00; --warn-soft: #FBEEDB; --warn-line: #E8C48E;
+  --cierre-ink: #8A4F00;
+  --r-card: 8px; --r-field: 8px; --r-group: 8px;
+  --shadow-1: 0 1px 2px rgba(23, 24, 27, 0.06), 0 2px 8px -2px rgba(23, 24, 27, 0.06);
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-label: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-num: "Space Grotesk", "Inter", system-ui, sans-serif;
+}
+
+/* ---- A · Encargado: piezas comunes ---- */
+:root[data-rol="encargado"] body { letter-spacing: 0; }
+:root[data-rol="encargado"] .titulo { font-weight: 700; letter-spacing: -0.005em; }
+:root[data-rol="encargado"] .btn, :root[data-rol="encargado"] .pill, :root[data-rol="encargado"] .btn-fijo, :root[data-rol="encargado"] .hoy-principal .bg { border-radius: 6px; }
+:root[data-rol="encargado"] .btn-primary, :root[data-rol="encargado"] .pill, :root[data-rol="encargado"] .btn-fijo, :root[data-rol="encargado"] .hoy-principal .bg {
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 0 var(--etiqueta-sombra); font-weight: 700; }
+:root[data-rol="encargado"] .btn-primary:disabled, :root[data-rol="encargado"] .btn-fijo:disabled { background: var(--fill-2); color: var(--text-2); box-shadow: none; }
+:root[data-rol="encargado"] .tabbar { background: var(--grafito); border-top: 1px solid var(--grafito-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-rol="encargado"] .tab { color: var(--grafito-text); }
+:root[data-rol="encargado"] .tab.is-active, :root[data-rol="encargado"] .tab.is-active svg { color: var(--accent); }
+:root[data-rol="encargado"] .toolbar-fija, :root[data-rol="encargado"] .tg-barra { background: rgba(228, 229, 225, 0.94); }
+:root[data-rol="encargado"] :focus-visible { outline-color: var(--grafito); }
+:root[data-rol="encargado"] .step-val, :root[data-rol="encargado"] .gp-c, :root[data-rol="encargado"] .step-u { font-family: var(--font-num); }
+:root[data-rol="encargado"] .cnt-ver, :root[data-rol="encargado"] .side-link.is-active svg { color: var(--text); }
+:root[data-rol="encargado"] .stepper.is-on .step-btn:last-child { box-shadow: 0 2px 0 var(--etiqueta-sombra); }
+:root[data-rol="encargado"] .lt-m.is-ahora { color: var(--text); box-shadow: inset 0 -3px 0 var(--accent), 0 1px 3px rgba(29, 33, 37, 0.12); }
+
+/* ---- B · Gerencia: piezas comunes ---- */
+:root[data-rol="gerencia"] .titulo, :root[data-rol="gerencia"] .ap-local-n, :root[data-rol="gerencia"] .gp-t { font-family: var(--font-display); letter-spacing: -0.02em; }
+:root[data-rol="gerencia"] .btn, :root[data-rol="gerencia"] .pill, :root[data-rol="gerencia"] .btn-fijo { border-radius: 8px; }
+:root[data-rol="gerencia"] .btn-primary, :root[data-rol="gerencia"] .pill, :root[data-rol="gerencia"] .btn-fijo { box-shadow: 0 1px 2px rgba(23, 24, 27, 0.14); }
+:root[data-rol="gerencia"] .tabbar { background: rgba(255, 255, 255, 0.9); }
+:root[data-rol="gerencia"] .tab.is-active, :root[data-rol="gerencia"] .tab.is-active svg { color: var(--accent); }
+:root[data-rol="gerencia"] .toolbar-fija, :root[data-rol="gerencia"] .tg-barra { background: rgba(237, 235, 229, 0.92); }
+@media (min-width: 820px) { :root[data-rol="gerencia"] .side-link.is-active { background: var(--accent-soft); color: var(--accent); } }

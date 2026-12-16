@@ -102,10 +102,17 @@ let ctx = null;
 let ticket = 0;
 let limpiar = null;
 
-// Color de la barra del sistema: gris acero del tema único (rediseño v3), igual para todos los roles.
+// Color de la barra del sistema según el tema del rol: grafito "Etiqueta de depósito" (encargado), hueso "Pase de
+// cocina" (gerencia) y gris acero para Entrar y administración.
+const BARRA_ROL = { encargado: '#1D2125', gerencia: '#EDEBE5' };
 function colorBarra(rol) {
-  void rol;
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', '#E9EAEC'));
+  const c = BARRA_ROL[rol] || '#E9EAEC';
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', c));
+}
+// El rol queda en este equipo (stock:rol) para que index.html pinte el tema correcto antes de arrancar (sin parpadeo).
+const CLAVE_ROL = 'stock:rol';
+function recordarRol(rol) {
+  try { if (BARRA_ROL[rol]) localStorage.setItem(CLAVE_ROL, rol); else localStorage.removeItem(CLAVE_ROL); } catch (_e) { /* nada */ }
 }
 
 function registrarSW() {
@@ -114,7 +121,8 @@ function registrarSW() {
 
 async function mostrarEntrar() {
   ctx = null; ticket++;
-  delete document.documentElement.dataset.rol; // Entrar usa el tema base (el del encargado: negro y dorado)
+  delete document.documentElement.dataset.rol; // Entrar usa el tema base (gris acero)
+  recordarRol('');
   delete document.documentElement.dataset.modulo;
   colorBarra('');
   if (limpiar) { try { limpiar(); } catch (_e) { /* nada */ } limpiar = null; }
@@ -147,8 +155,9 @@ function pestanaDe(id) {
 }
 
 function construirShell(c) {
-  // Tema por rol (stock.css): encargado "El turno" (negro y dorado), gerencia y administración "Módulos de color".
+  // Tema por rol (stock.css): encargado "Etiqueta de depósito", gerencia "Pase de cocina"; administración, el base.
   document.documentElement.dataset.rol = c.rol;
+  recordarRol(c.rol);
   colorBarra(c.rol);
   const items = navDe(c);
   const mas = masDe(c);
