@@ -196,6 +196,10 @@ const shot = (p, n) => p.screenshot({ path: path.join(OUT, n + '.png') });
   await g.waitForSelector('#splash', { state: 'detached', timeout: 10000 }).catch(() => {});
   ok(await g.locator('.msj-chat').count() === 4, 'chats: A todos + los 3 locales con encargado (sin Depósito)');
   ok(await g.locator('.msj-chat[data-chat="loc-tre"] .msj-badge').innerText() === '1', 'Trento con 1 sin leer');
+  // El punto de mensajes nuevos de gerencia va en la pestaña Locales (#/red; antes Más) y la pestaña queda marcada.
+  await g.waitForFunction(() => document.documentElement.dataset.msjNuevos, null, { timeout: 5000 }).catch(() => {});
+  ok(await g.evaluate(() => getComputedStyle(document.querySelector('.tab[data-nav="red"]'), '::after').content) === '""' && await g.locator('.tab[data-nav="mas"]').count() === 0, 'gerencia: punto de mensajes nuevos en Locales');
+  ok(await g.locator('.tab[aria-current="page"]').getAttribute('data-nav') === 'red', 'gerencia: Mensajes queda dentro de Locales');
   ok(await g.locator('.msj-chat[data-chat="todos"] [data-tilde="entregado"]').count() === 1, 'A todos: ✓✓ gris (a Brooklyn le llegó pero no lo leyó)');
   ok(await g.locator('.msj-chat[data-chat="loc-umo"] .msj-prev-t').innerText().then(t => t.includes('despejada')), 'Umo muestra la respuesta de Ruth');
   await g.waitForTimeout(300);

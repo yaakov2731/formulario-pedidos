@@ -108,10 +108,10 @@ async function escrituras(c, db) {
     const { c, p } = await abrir(1300, db, '#/pedidos');
     await p.waitForSelector('.ap-local');
     await esperarContador(p, 'pedidos', '3');
-    const tabs = await p.locator('.side-nav .side-link:not(.side-out) span').allInnerTexts();
-    ok(tabs.join(' · ') === 'Inicio · Stock · Compras · Costos · Más', 'la pestaña de gerencia se llama Compras · ' + tabs.join(' · '));
+    const tabs = await p.locator('.side-nav .side-link:not(.side-out) > span').allInnerTexts();
+    ok(tabs.join(' · ') === 'Hoy · Compras · Stock · Plata · Locales', 'la pestaña de gerencia se llama Compras · ' + tabs.join(' · '));
     const subs = (await p.locator('.subnav .subnav-b').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim());
-    ok(subs.join(' | ') === '1 Aprobar 3 | 2 Enviar 1 | 3 Llega 1 | Gasto', 'subnav con pasos y contadores (3 locales, 1 proveedor, 1 en camino) · ' + subs.join(' | '));
+    ok(subs.join(' | ') === '1 Aprobar 3 | 2 Enviar 1 | 3 Llega 1 | Proveedores', 'subnav con pasos y contadores (3 locales, 1 proveedor, 1 en camino) y Proveedores · ' + subs.join(' | '));
     ok(await p.locator('.subnav-b.is-on').getAttribute('href') === '#/pedidos', 'paso 1 marcado');
     ok(await p.locator('.vista-head .titulo').innerText() === 'Compras' && /Paso 1 de 3/.test(await p.locator('.vista-head .sub').innerText()), 'título Compras · Paso 1 de 3');
     const locs = await p.locator('.ap-local').evaluateAll(es => es.map(e => e.dataset.localNombre));

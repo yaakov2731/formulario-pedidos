@@ -136,13 +136,17 @@ export function spark(v) {
 
 // ---- Pantalla ----
 const TANDA = 150;
+// Lo demás de la pestaña Stock de gerencia (antes estaba en Más): stock por local, control, lugares, catálogo y recetas.
+const IR_STOCK = [['stock', 'Por local'], ['sector', 'Control'], ['lugares', 'Lugares'], ['catalogo', 'Catálogo'], ['recetas', 'Recetas']];
+const irStock = () => h('nav', { class: 'subnav-ir hay-ir', 'aria-label': 'Más de Stock' }, IR_STOCK.map(([id, texto]) =>
+  h('a', { class: 'subnav-ir-b', href: '#/' + id, 'data-ir': id }, h('span', { text: texto }), icon('flecha', 14))));
 export async function render(root, ctx) {
   const fin = vistaAncha();
   const R = estadoReposicion();
   let q = '', cat = 'Todas', cuantos = TANDA;
   const cuerpo = h('div', {}, esqueleto(6));
   const cab = h('div', { class: 'cq-cab' });
-  mount(root, tituloGrande('Lo que hay'), cuerpo);
+  mount(root, tituloGrande('Lo que hay'), irStock(), cuerpo);
   let armado = false;
   const repintar = debounce(() => { if (ctx.alive() && armado) pintarTabla(); }, 120);
   try { await cargarReposicion(R, repintar); } catch (e) { if (!G.prods.size) throw e; }
@@ -209,7 +213,7 @@ export async function render(root, ctx) {
   }
   const ultimo = [...R.reps.values()].map(r => r.ultimo).filter(Boolean).sort().pop();
   mount(cab, h('div', { class: 'kpi cq-total' }, h('span', { class: 'kpi-t', text: 'Valor total' }), total));
-  mount(root, tituloGrande('Lo que hay', ultimo ? `Último cierre · ${fechaCortaISO(ultimo)}` : 'Todavía no hay cierres: se muestra el stock del sistema'), cab,
+  mount(root, tituloGrande('Lo que hay', ultimo ? `Último cierre · ${fechaCortaISO(ultimo)}` : 'Todavía no hay cierres: se muestra el stock del sistema'), irStock(), cab,
     R.errores ? banner(`No se pudieron cargar los cierres de ${R.errores} ${R.errores === 1 ? 'local' : 'locales'}: se muestra el stock del sistema.`, 'warn') : null,
     h('div', { class: 'cq-filtros' }, h('div', { class: 'busca' }, icon('buscar', 20), buscador), chips), zona, pie,
     h('div', { class: 'ley' }, h('span', {}, h('i', { class: 'ley-rojo' }), 'no alcanza para abrir'), h('span', {}, h('i', { class: 'ley-amar' }), 'pedir esta semana'), h('span', {}, h('i', { class: 'ley-verde' }), 'alcanza'), h('span', {}, h('i', { class: 'ley-gris' }), 'sin historial')));

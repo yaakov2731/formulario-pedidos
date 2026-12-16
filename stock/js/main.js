@@ -6,7 +6,8 @@ import { icon, toast, esqueleto, activarTituloGrande, CLAVE_DESDE_HOY } from './
 // Pestañas por rol. incluye: pantallas que viven dentro de esa pestaña (quedan marcadas en ella). Lo demás está en Más,
 // una lista tipo Ajustes (mas.js, MAS de abajo).
 // Encargado (también el Shopping): Hoy · Pedidos · Más. Hoy es el turno: Apertura → Servicio → Cierre.
-// Gerencia: Inicio · Stock · Compras · Costos · Más, cada módulo con su color (chip en la barra, MODULOS de abajo).
+// Gerencia (centro de control, dic 2026): Hoy · Compras · Stock · Plata · Locales. Hoy es g-centro.js (el Inicio, el
+// Tablero y Problemas siguen abriendo por su ruta, dentro de Hoy). Plata y Locales son índices tipo Ajustes (mas.js).
 // Administración: Pagos · Más.
 const NAV = {
   encargado: [
@@ -15,13 +16,12 @@ const NAV = {
     { id: 'mas', label: 'Más', icono: 'menu', incluye: ['mensajes'] }
   ],
   gerencia: [
-    { id: 'inicio', label: 'Inicio', icono: 'hoy', modulo: 'inicio', incluye: ['decidir'] },
-    { id: 'hay', label: 'Stock', icono: 'stock', modulo: 'stock', incluye: ['stock', 'sector', 'control', 'perdida', 'semaforo', 'local', 'producto', 'conteos', 'lugares', 'g-retiros'] },
-    { id: 'pedidos', label: 'Compras', icono: 'pedir', modulo: 'pedidos', incluye: ['compras', 'por-producto', 'comprar', 'cargar', 'cargar-revisar', 'recibir', 'recibir-factura', 'gasto'] },
-    { id: 'costos', label: 'Costos', icono: 'ventas', modulo: 'costos' },
-    { id: 'mas', label: 'Más', icono: 'menu', incluye: ['tablero', 'ajustes',
-      'resumen', 'ventas', 'analisis', 'merma', 'recetas', 'produccion', 'elaborados', 'pagos', 'facturas', 'historial', 'cargar-pago',
-      'catalogo', 'categorias', 'proveedores', 'locales', 'mensajes'] }
+    { id: 'hoy', label: 'Hoy', icono: 'hoy', incluye: ['inicio', 'tablero', 'decidir'] },
+    { id: 'pedidos', label: 'Compras', icono: 'pedir', incluye: ['compras', 'por-producto', 'comprar', 'cargar', 'cargar-revisar', 'recibir', 'recibir-factura', 'proveedores'] },
+    { id: 'hay', label: 'Stock', icono: 'stock', incluye: ['stock', 'sector', 'control', 'perdida', 'producto', 'conteos', 'lugares', 'g-retiros',
+      'catalogo', 'categorias', 'recetas', 'produccion', 'elaborados'] },
+    { id: 'plata', label: 'Plata', icono: 'pagos', incluye: ['costos', 'pagos', 'facturas', 'historial', 'cargar-pago', 'gasto', 'resumen', 'ventas', 'analisis', 'merma'] },
+    { id: 'red', label: 'Locales', icono: 'local', incluye: ['semaforo', 'local', 'locales', 'mensajes', 'ajustes'] }
   ],
   contadora: [
     { id: 'pagos', label: 'Pagos', icono: 'pagos', incluye: ['gasto', 'facturas', 'historial', 'cargar-pago'] },
@@ -31,8 +31,8 @@ const NAV = {
 // Módulos de color de gerencia: qué pantallas pintan con qué color (stock.css, :root[data-modulo]) y el nombre que va
 // en la miga de arriba. Lo que no está acá (Más, Pagos, Ajustes, Inicio) queda con el color base.
 const MODULOS = {
-  stock: { nombre: 'Stock', rutas: ['hay', 'stock', 'sector', 'control', 'perdida', 'semaforo', 'local', 'producto', 'conteos', 'lugares', 'g-retiros'] },
-  pedidos: { nombre: 'Compras', rutas: ['pedidos', 'compras', 'por-producto', 'comprar', 'cargar', 'cargar-revisar', 'recibir', 'recibir-factura', 'gasto'] },
+  stock: { nombre: 'Stock', rutas: ['hay', 'stock', 'sector', 'control', 'perdida', 'producto', 'conteos', 'lugares', 'g-retiros', 'catalogo', 'categorias'] },
+  pedidos: { nombre: 'Compras', rutas: ['pedidos', 'compras', 'por-producto', 'comprar', 'cargar', 'cargar-revisar', 'recibir', 'recibir-factura', 'proveedores'] },
   costos: { nombre: 'Costos', rutas: ['costos'] },
   recetas: { nombre: 'Recetas', rutas: ['recetas', 'produccion', 'elaborados'] },
   problemas: { nombre: 'Problemas', rutas: ['decidir'] }
@@ -41,12 +41,11 @@ const ROTULOS = {
   hay: 'Lo que hay', stock: 'Stock por local', sector: 'Control de hoy', control: 'Control de la semana', perdida: 'Pérdida', semaforo: 'Locales',
   local: 'Local', producto: 'Producto', conteos: 'Conteos', lugares: 'Lugares', 'g-retiros': 'Retiros',
   pedidos: 'Aprobar', compras: 'Enviar', 'por-producto': 'Por producto', comprar: 'Comprar por cierres', cargar: 'Cargar', 'cargar-revisar': 'Revisar',
-  recibir: 'Llega', 'recibir-factura': 'Factura', gasto: 'Gasto', costos: 'Por plato', recetas: 'Platos', produccion: 'Producción', elaborados: 'Elaborados', decidir: 'Para decidir'
+  recibir: 'Llega', 'recibir-factura': 'Factura', proveedores: 'Proveedores', catalogo: 'Productos', categorias: 'Categorías', costos: 'Por plato', recetas: 'Platos', produccion: 'Producción', elaborados: 'Elaborados', decidir: 'Para decidir'
 };
 const moduloDe = (id) => Object.keys(MODULOS).find(k => MODULOS[k].rutas.includes(id)) || null;
-// Más: filas tipo Ajustes. Encargado: la hoja completa, retiros (Shopping), mensajes y facturas. Gerencia:
-// Problemas, Locales (semáforo), Tablero, Comprar por cierres, Stock y control, Números, Recetas, Pagos, Catálogo,
-// Mensajes y Ajustes. Abajo de todo, con quién se entró y Cerrar sesión.
+// Más: filas tipo Ajustes. Encargado: la hoja completa, retiros (Shopping), mensajes y facturas. Gerencia no tiene Más:
+// sus índices son Plata y Locales (por pestaña). Abajo de todo, con quién se entró y Cerrar sesión.
 const MAS = {
   encargado: [
     { id: 'hoja', label: 'Hoja del día', icono: 'hoja', sub: 'Apertura y cierre en una lista', soloElabora: true },
@@ -55,30 +54,34 @@ const MAS = {
     { id: 'mensajes', label: 'Mensajes', icono: 'chat', sub: 'Chat con gerencia' },
     { id: 'subir-factura', label: 'Facturas', icono: 'recibir' }
   ],
-  gerencia: [
-    { id: 'decidir', label: 'Problemas', icono: 'decidir', sub: 'Pedidos, subas de precio y cierres que faltan' },
-    { id: 'semaforo', label: 'Locales', icono: 'semaforo', sub: 'Semáforo: lo que no se explica en cada local' },
-    { id: 'tablero', label: 'Tablero', icono: 'tablero', sub: 'Semana, aprobar, entregas, facturas' },
-    { id: 'comprar', label: 'Comprar por cierres', icono: 'pedir', sub: 'Qué comprar según lo que sobró' },
-    { id: 'stock', label: 'Stock y control', icono: 'stock', sub: 'Qué hay, control del día, lugares' },
-    { id: 'resumen', label: 'Números', icono: 'ventas', sub: 'Ventas, análisis, merma' },
-    { id: 'recetas', label: 'Recetas', icono: 'cocina', sub: 'Platos, producción, elaborados' },
-    { id: 'pagos', label: 'Pagos', icono: 'pagos', sub: 'Cuentas, facturas, pagos' },
-    { id: 'catalogo', label: 'Catálogo', icono: 'catalogo', sub: 'Productos, proveedores, locales' },
-    { id: 'mensajes', label: 'Mensajes', icono: 'chat', sub: 'Escribile a los locales y mirá quién leyó' },
-    { id: 'ajustes', label: 'Ajustes', icono: 'ajuste', sub: 'Días que abre cada local, feriados' }
-  ],
+  gerencia: {
+    // Dos índices, uno por pestaña (Plata y Locales). Locales lleva abajo con quién se entró y Cerrar sesión.
+    plata: [
+      { id: 'costos', label: 'Costos por plato', icono: 'ventas', sub: 'Cuánto cuesta cada plato contra lo que se cobra' },
+      { id: 'gasto', label: 'Gasto', icono: 'pagos', sub: 'Cuánto se lleva gastado en compras' },
+      { id: 'pagos', label: 'Pagos', icono: 'pagos', sub: 'Cuentas, facturas, pagos' },
+      { id: 'facturas', label: 'Facturas', icono: 'recibir', sub: 'Facturas de proveedores y su vencimiento' },
+      { id: 'resumen', label: 'Números', icono: 'ventas', sub: 'Ventas, análisis, merma' }
+    ],
+    red: [
+      { id: 'semaforo', label: 'Semáforo', icono: 'semaforo', sub: 'Lo que no se explica en cada local' },
+      { id: 'mensajes', label: 'Mensajes', icono: 'chat', sub: 'Escribile a los locales y mirá quién leyó' },
+      { id: 'locales', label: 'Datos de los locales', icono: 'catalogo', sub: 'Alta, baja, razón social y CUIT' },
+      { id: 'ajustes', label: 'Ajustes', icono: 'ajuste', sub: 'Días que abre cada local, feriados' }
+    ]
+  },
   contadora: []
 };
-// Rutas viejas que cambiaron de nombre: siguen andando y llevan a la nueva. El Hoy de gerencia pasó a Inicio (el tablero
-// sigue en Más → Tablero, #/tablero; #/decidir sigue abriendo Problemas).
-const ALIAS = { 'gerencia/hoy': 'inicio', 'gerencia/notas': 'mensajes', 'encargado/notas': 'mensajes' };
+// Rutas viejas que cambiaron de nombre: siguen andando y llevan a la nueva. El Más de gerencia pasó a Locales (#/red);
+// #/inicio, #/tablero y #/decidir siguen abriendo dentro de Hoy.
+const ALIAS = { 'gerencia/mas': 'red', 'gerencia/notas': 'mensajes', 'encargado/notas': 'mensajes' };
 const RUTAS_PAGOS = { 'gasto': () => import('./g-gasto.js'), 'pagos': () => import('./g-cuentas.js'), 'facturas': () => import('./g-facturas.js'), 'cargar-pago': () => import('./g-cargar-pago.js'), 'historial': () => import('./g-historial.js') };
 const VISTAS = {
   encargado: { 'hoy': () => import('./hoy.js'), 'pedir': () => import('./pedir.js'), 'pedir-prov': () => import('./pedir.js'), 'apertura': () => import('./hoja.js'), 'cierre': () => import('./hoja.js'), 'revisar': () => import('./pedir.js'), 'mis-pedidos': () => import('./pedir.js'), 'hoja': () => import('./hoja.js'), 'retiros': () => import('./retiros.js'), 'stock': () => import('./stock-local.js'), 'contar': () => import('./contar.js'), 'lugares': () => import('./g-lugares.js'), 'elaborados': () => import('./elaborados.js'), 'subir-factura': () => import('./subir-factura.js'), 'llego': () => import('./llego.js'), 'mensajes': () => import('./mensajes.js') },
   contadora: { ...RUTAS_PAGOS },
   gerencia: {
     ...RUTAS_PAGOS,
+    'hoy': () => import('./g-centro.js'), 'plata': () => import('./mas.js'), 'red': () => import('./mas.js'),
     'inicio': () => import('./g-inicio.js'), 'costos': () => import('./g-costos.js'), 'decidir': () => import('./g-decidir.js'), 'semaforo': () => import('./g-semaforo.js'), 'local': () => import('./g-local.js'), 'producto': () => import('./g-local.js'),
     'tablero': () => import('./g-hoy.js'), 'comprar': () => import('./g-comprar.js'), 'hay': () => import('./g-hay.js'), 'ajustes': () => import('./g-ajustes.js'), 'proveedores': () => import('./g-proveedores.js'), 'locales': () => import('./g-locales.js'),
     'pedidos': () => import('./g-pedidos.js'), 'compras': () => import('./g-pedidos.js'), 'por-producto': () => import('./g-por-producto.js'), 'cargar': () => import('./g-cargar.js'), 'cargar-revisar': () => import('./g-cargar.js'), 'recibir': () => import('./g-recibir.js'), 'recibir-factura': () => import('./g-recibir-factura.js'),
@@ -140,7 +143,7 @@ function pantallaSimple(titulo, texto, acciones) {
 // Encargado: Hoy · Mis pedidos · Más, igual en el Shopping (no elabora): su Hoy muestra Retiros y abrir/cerrar el depósito.
 const shopping = (c) => c.rol === 'encargado' && !elabora(c.codigoLocal);
 const navDe = (c) => NAV[c.rol];
-const masDe = (c) => (MAS[c.rol] || []).filter(it => (!it.soloShopping || shopping(c)) && (!it.soloElabora || !shopping(c)));
+const masDe = (c, id) => (c.rol === 'gerencia' ? (MAS.gerencia[id] || []) : (MAS[c.rol] || []).filter(it => (!it.soloShopping || shopping(c)) && (!it.soloElabora || !shopping(c))));
 const vistasDe = (c) => {
   const v = { ...VISTAS[c.rol], mas: () => import('./mas.js') };
   if (c.rol === 'encargado') { if (elabora(c.codigoLocal)) delete v.retiros; else delete v.elaborados; }
@@ -164,7 +167,9 @@ function construirShell(c) {
   $app.classList.remove('no-nav');
   // Todas las pestañas llevan su ícono (gerencia también, desde 2026-12-06; antes tenía una rayita de color).
   const marca = (it, clase) => icon(it.icono, clase === 'tab' ? 22 : 20);
-  const enlace = (it, clase) => h('a', { class: clase + (it.id === 'mas' && clase === 'tab' ? ' tab-mas' : ''), href: '#/' + it.id, 'data-nav': it.id, 'data-mas': it.id === 'mas' ? mas.map(x => x.id).join(' ') : null }, marca(it, clase), h('span', { text: it.label }));
+  // Gerencia: en la barra lateral, Hoy lleva cuántas cosas quedan para decidir (lo pone g-centro.js).
+  const contador = (it, clase) => (c.rol === 'gerencia' && it.id === 'hoy' && clase !== 'tab' ? h('i', { class: 'nav-n', 'data-nav-n': 'hoy' }) : null);
+  const enlace = (it, clase) => h('a', { class: clase + (it.id === 'mas' && clase === 'tab' ? ' tab-mas' : ''), href: '#/' + it.id, 'data-nav': it.id, 'data-mas': it.id === 'mas' ? mas.map(x => x.id).join(' ') : null }, marca(it, clase), h('span', { text: it.label }), contador(it, clase));
   const salirBtn = (clase) => h('button', { class: clase, type: 'button', on: { click: cerrarSesion } }, icon('salir', clase === 'tab' ? 22 : 20), h('span', { text: 'Salir' }));
   // En escritorio la barra lateral muestra las mismas pestañas (Más solo si tiene secciones) y Salir.
   const lateral = items.filter(it => it.id !== 'mas' || mas.length);
@@ -192,9 +197,8 @@ function marcarActivo(id) {
 function volverAHoy(id) {
   let desde = null;
   try { desde = sessionStorage.getItem(CLAVE_DESDE_HOY); } catch (_e) { /* nada */ }
-  if (desde !== id) { if (desde && id !== 'hoy' && id !== 'tablero') { try { sessionStorage.removeItem(CLAVE_DESDE_HOY); } catch (_e) { /* nada */ } } return null; }
-  const g = ctx && ctx.rol === 'gerencia';
-  return h('a', { class: 'volver-hoy', href: g ? '#/tablero' : '#/hoy', on: { click: () => { try { sessionStorage.removeItem(CLAVE_DESDE_HOY); } catch (_e) { /* nada */ } } } }, icon('atras', 20), h('span', { text: g ? 'Tablero' : 'Hoy' }));
+  if (desde !== id) { if (desde && id !== 'hoy' && id !== 'tablero' && id !== 'inicio') { try { sessionStorage.removeItem(CLAVE_DESDE_HOY); } catch (_e) { /* nada */ } } return null; }
+  return h('a', { class: 'volver-hoy', href: '#/hoy', on: { click: () => { try { sessionStorage.removeItem(CLAVE_DESDE_HOY); } catch (_e) { /* nada */ } } } }, icon('atras', 20), h('span', { text: 'Hoy' }));
 }
 
 const VERSION_NUEVA = /does not provide an export named|dynamically imported module|Importing a module script failed|error loading dynamically imported|is not a valid JavaScript MIME/i;
@@ -222,7 +226,7 @@ async function ruta() {
     // Miga de color arriba de la vista: "■ STOCK · LO QUE HAY". Así se sabe en qué módulo se está.
     const miga = modulo ? h('p', { class: 'miga-mod', 'data-mod': modulo }, h('i', { 'aria-hidden': 'true' }), h('span', { text: MODULOS[modulo].nombre + (ROTULOS[id] ? ' · ' + ROTULOS[id] : '') })) : null;
     $view.replaceChildren(...[volver, miga, root].filter(Boolean));
-    const vctx = { ...ctx, alive: () => mi === ticket, ir: (r) => { location.hash = '#/' + r; }, mas: masDe(ctx), quien: quienEs(ctx), salir: cerrarSesion };
+    const vctx = { ...ctx, alive: () => mi === ticket, ir: (r) => { location.hash = '#/' + r; }, mas: masDe(ctx, id), quien: quienEs(ctx), salir: cerrarSesion };
     const res = await mod.render(root, vctx, id);
     if (mi === ticket && typeof res === 'function') limpiar = res;
     window.scrollTo(0, 0);
@@ -259,7 +263,7 @@ async function arrancar() {
   ctx = { perfil, rol: perfil.rol, nombreGuardado: lsGet('nombre'), codigoLocal: perfil.rol === 'encargado' ? await codigoMiLocal(perfil.local_id) : '' };
   construirShell(ctx);
   await ruta();
-  // Mensajes de gerencia: al encargado le salta el aviso (no se puede saltear); a gerencia, un punto en Más.
+  // Mensajes de gerencia: al encargado le salta el aviso (no se puede saltear); a gerencia, un punto en Locales.
   import('./mensajes-aviso.js').then(m => m.arrancarAvisos(() => ctx)).catch(() => {});
 }
 

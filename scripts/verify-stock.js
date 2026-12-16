@@ -49,7 +49,7 @@ check('fase 4: el sugerido no usa la cantidad ideal ni precios (solo consumo, lo
 const main = read('js/main.js');
 const navEnc = (main.match(/encargado: \[[\s\S]*?\],\s*gerencia:/) || [''])[0];
 check('el menú del encargado no tiene Ventas ni Cocina', navEnc.length > 0 && !/ventas|recetas|merma|produccion/.test(navEnc));
-check('rutas de Ventas, Análisis, Merma, Recetas y Producción solo en gerencia', ['ventas', 'analisis', 'merma', 'recetas', 'produccion'].every(r => new RegExp(`'${r}': \\(\\) => import\\('\\./g-`).test(main.split('gerencia: {')[1] || '')));
+check('rutas de Ventas, Análisis, Merma, Recetas y Producción solo en gerencia', ['ventas', 'analisis', 'merma', 'recetas', 'produccion'].every(r => new RegExp(`'${r}': \\(\\) => import\\('\\./g-`).test(main.split('gerencia: {\n    ...RUTAS_PAGOS')[1] || '')));
 check('index.html no carga el lector de Excel (se carga solo en Ventas)', !/xlsx/i.test(html) && /vendor\/xlsx\.full\.min\.js/.test(read('js/g-ventas.js')));
 check('vendor xlsx es SheetJS 0.18.5 y está anotado', /SheetJS|XLSX/.test(read('vendor/xlsx.full.min.js').slice(0, 400)) && /xlsx\.full\.min\.js.*0\.18\.5/.test(read('vendor/README.md')));
 check('los módulos de ventas no usan CDN', !/https?:\/\/(?!fonts)/.test(['js/g-ventas.js', 'js/nucleo.js', 'js/analisis.js', 'js/g-analisis.js'].map(read).join('')));
@@ -155,12 +155,18 @@ check('deploy.yml publica stock/ y versiona su SW', /cp -r stock\/\. site\/stock
   const m4 = read('js/main.js');
   const navGer = (m4.match(/gerencia: \[[\s\S]*?\],\s*contadora:/) || [''])[0];
   const navCon = (m4.match(/contadora: \[[\s\S]*?\]\s*\};/) || [''])[0];
-  const masGer = (m4.match(/const MAS = \{[\s\S]*?gerencia: \[[\s\S]*?\],\s*contadora:/) || [''])[0].split('gerencia:')[1] || '';
-  check('gerencia: Inicio es la primera sección y Pagos, Tablero, Problemas, Locales, Comprar y Ajustes están en Más', /\[\s*\{ id: 'inicio'/.test(navGer) && ['pagos', 'tablero', 'ajustes', 'decidir', 'semaforo', 'comprar', 'stock', 'resumen', 'recetas', 'catalogo', 'mensajes'].every(x => masGer.includes(`id: '${x}'`)) && !/id: 'compras'/.test(masGer));
+  const masGer = (m4.match(/const MAS = \{[\s\S]*?gerencia: \{[\s\S]*?\n  \},\s*contadora:/) || [''])[0].split('gerencia:')[1] || '';
+  // Centro de control (dic 2026): Hoy es la primera sección; Plata y Locales son índices (mas.js) con sus filas; cada ruta de
+  // gerencia queda dentro de una de las 5 pestañas (así la pestaña marcada coincide con la pantalla).
+  const incluyeGer = [...navGer.replace(/(label|icono): '[^']*'/g, '').matchAll(/'([a-z-]+)'/g)].map(m => m[1]);
+  const rutasGer = [...((m4.split('gerencia: {\n    ...RUTAS_PAGOS')[1] || '').split('\n  }\n};')[0].matchAll(/'([a-z-]+)': \(\) => import/g))].map(m => m[1]).concat(['gasto', 'pagos', 'facturas', 'cargar-pago', 'historial']);
+  check('gerencia: Hoy es la primera sección (g-centro.js); Plata y Locales son índices; toda ruta de gerencia está en una pestaña', /\[\s*\{ id: 'hoy', label: 'Hoy'/.test(navGer) && /'hoy': \(\) => import\('\.\/g-centro\.js'\), 'plata': \(\) => import\('\.\/mas\.js'\), 'red': \(\) => import\('\.\/mas\.js'\)/.test(m4)
+    && /plata: \[/.test(masGer) && /red: \[/.test(masGer) && ['costos', 'gasto', 'pagos', 'facturas', 'resumen', 'semaforo', 'mensajes', 'locales', 'ajustes'].every(x => masGer.includes(`id: '${x}'`))
+    && rutasGer.every(r => incluyeGer.includes(r)), rutasGer.filter(r => !incluyeGer.includes(r)).join(', '));
   check('contadora: solo la sección Pagos', navCon.length > 0 && /id: 'pagos'/.test(navCon) && !/pedidos|stock|ventas|tablero|catalogo|recetas|recibir/.test(navCon), navCon);
   check('el menú del encargado no tiene Pagos ni Tablero', navEnc.length > 0 && !/pagos|tablero|facturas|proveedores/.test(navEnc));
   check('las rutas de pagos, facturas y comprobantes están en gerencia y contadora; tablero y proveedores solo en gerencia',
-    /contadora: \{ \.\.\.RUTAS_PAGOS \}/.test(m4) && /gerencia: \{\s*\.\.\.RUTAS_PAGOS,\s*'inicio': \(\) => import\('\.\/g-inicio\.js'\), 'costos': \(\) => import\('\.\/g-costos\.js'\), 'decidir': \(\) => import\('\.\/g-decidir\.js'\), 'semaforo': \(\) => import\('\.\/g-semaforo\.js'\), 'local': \(\) => import\('\.\/g-local\.js'\), 'producto': \(\) => import\('\.\/g-local\.js'\),\s*'tablero': \(\) => import\('\.\/g-hoy\.js'\), 'comprar': \(\) => import\('\.\/g-comprar\.js'\), 'hay': \(\) => import\('\.\/g-hay\.js'\), 'ajustes': \(\) => import\('\.\/g-ajustes\.js'\), 'proveedores'/.test(m4) && /ALIAS = \{ 'gerencia\/hoy': 'inicio'[,}]/.test(m4) && !/encargado: \{[^}]*(pagos|tablero|proveedores)/.test(m4));
+    /contadora: \{ \.\.\.RUTAS_PAGOS \}/.test(m4) && /gerencia: \{\s*\.\.\.RUTAS_PAGOS,\s*'hoy': \(\) => import\('\.\/g-centro\.js'\), 'plata': \(\) => import\('\.\/mas\.js'\), 'red': \(\) => import\('\.\/mas\.js'\),\s*'inicio': \(\) => import\('\.\/g-inicio\.js'\), 'costos': \(\) => import\('\.\/g-costos\.js'\), 'decidir': \(\) => import\('\.\/g-decidir\.js'\), 'semaforo': \(\) => import\('\.\/g-semaforo\.js'\), 'local': \(\) => import\('\.\/g-local\.js'\), 'producto': \(\) => import\('\.\/g-local\.js'\),\s*'tablero': \(\) => import\('\.\/g-hoy\.js'\), 'comprar': \(\) => import\('\.\/g-comprar\.js'\), 'hay': \(\) => import\('\.\/g-hay\.js'\), 'ajustes': \(\) => import\('\.\/g-ajustes\.js'\), 'proveedores'/.test(m4) && /ALIAS = \{ 'gerencia\/mas': 'red'[,}]/.test(m4) && !/'gerencia\/hoy'/.test(m4) && !/encargado: \{[^}]*(pagos|tablero|proveedores)/.test(m4));
   check('el perfil contadora puede entrar a la app', /\['encargado', 'gerencia', 'contadora'\]\.includes\(perfil\.rol\)/.test(m4));
   check('vendor pdf.js 4.x anotado en vendor/README.md', /pdf\.min\.mjs.*4\.\d+\.\d+/.test(read('vendor/README.md')) && /pdf\.worker\.min\.mjs/.test(read('vendor/README.md')));
   check('pdf.js se carga solo en Cargar pago (import dinámico), no en index.html ni en el arranque', !/pdf\.|pdfjs/i.test(html) && /import\('\.\.\/vendor\/pdf\.min\.mjs'\)/.test(read('js/pdf-texto.js')) && !/pdf-texto|pdf\.min/.test(m4));
@@ -171,13 +177,13 @@ check('deploy.yml publica stock/ y versiona su SW', /cp -r stock\/\. site\/stock
   check('WhatsApp: el aviso se abre por un botón (click) con navigator.share con archivos o wa.me; marca avisado al compartir', /navigator\.share\(\{ files: \[file\]/.test(av) && /canShare/.test(av) && /window\.open\(url, '_blank'/.test(av) && /marcarAvisado/.test(av) && !/^\s*(window\.open|navigator\.share)/m.test(av.split('on: { click')[0].split('export function abrirAviso')[0]));
   check('el encargado no ve pagos: pedir.js/entrar.js sin pagos, facturas, comprobantes ni tablero', !/pago|factura|comprobante|tablero|cuenta_corriente/i.test(read('js/pedir.js') + read('js/entrar.js')));
   const sw = read('sw.js');
-  check('el SW precachea los módulos nuevos', ['g-hoy', 'hoy', 'mas', 'g-cuentas', 'g-facturas', 'g-historial', 'g-cargar-pago', 'g-proveedores', 'aviso', 'pagos-util', 'comprobante', 'pdf-texto'].every(m => sw.includes(`./js/${m}.js`)));
+  check('el SW precachea los módulos nuevos', ['g-hoy', 'g-centro', 'hoy', 'mas', 'g-cuentas', 'g-facturas', 'g-historial', 'g-cargar-pago', 'g-proveedores', 'aviso', 'pagos-util', 'comprobante', 'pdf-texto'].every(m => sw.includes(`./js/${m}.js`)));
   check('api.js: sube comprobantes al bucket privado y guarda con registrar_pago (rpc transaccional)', /from\('comprobantes'\)/.test(read('js/api.js')) && /rpc\('registrar_pago'/.test(read('js/api.js')) && /rpc\('tablero'/.test(read('js/api.js')));
 
   // ---- Mensajes (reemplazan a Notas) ----
   const ms = read('js/mensajes.js'), mav = read('js/mensajes-aviso.js');
   const masEnc = (m4.match(/const MAS = \{\s*encargado: \[[\s\S]*?\],\s*gerencia:/) || [''])[0];
-  check('mensajes: en Más del encargado y de gerencia, con ruta en ambos y #/notas lleva a Mensajes', /id: 'mensajes'/.test(masEnc) && /id: 'mensajes'/.test(masGer) && (m4.match(/'mensajes': \(\) => import\('\.\/mensajes\.js'\)/g) || []).length === 2 && /'gerencia\/notas': 'mensajes'/.test(m4) && /'encargado\/notas': 'mensajes'/.test(m4));
+  check('mensajes: en Más del encargado y en Locales de gerencia, con ruta en ambos y #/notas lleva a Mensajes', /id: 'mensajes'/.test(masEnc) && /id: 'mensajes'/.test(masGer) && (m4.match(/'mensajes': \(\) => import\('\.\/mensajes\.js'\)/g) || []).length === 2 && /'gerencia\/notas': 'mensajes'/.test(m4) && /'encargado\/notas': 'mensajes'/.test(m4));
   check('mensajes: el SW precachea mensajes.js y mensajes-aviso.js', sw.includes('./js/mensajes.js') && sw.includes('./js/mensajes-aviso.js') && !sw.includes('./js/notas.js'));
   check('mensajes: sin precios ni costos', !/precio|costo|importe/i.test(ms + mav));
   check('mensajes: el aviso no se cierra con Escape y marca entregado y leído', /addEventListener\('cancel'/.test(mav) && /'entregado'/.test(mav) && /'leido'/.test(mav) && /arrancarAvisos/.test(m4));
@@ -206,13 +212,14 @@ check('deploy.yml publica stock/ y versiona su SW', /cp -r stock\/\. site\/stock
   const ui = read('js/ui.js');
   const pestanas = (bloque) => (bloque.match(/\{ id: '/g) || []).length;
   const labels = (bloque) => [...bloque.matchAll(/label: '([^']+)'/g)].map(m => m[1]).join(' · ');
-  check('rediseño v2: encargado Hoy · Pedidos · Más (también el Shopping); gerencia Inicio · Stock · Compras · Costos · Más con ícono en cada pestaña', labels(navEnc) === 'Hoy · Pedidos · Más' && labels(navGer) === 'Inicio · Stock · Compras · Costos · Más'
+  check('rediseño v2: encargado Hoy · Pedidos · Más (también el Shopping); gerencia Hoy · Compras · Stock · Plata · Locales (centro de control) con ícono en cada pestaña', labels(navEnc) === 'Hoy · Pedidos · Más' && labels(navGer) === 'Hoy · Compras · Stock · Plata · Locales'
     && /id: 'mis-pedidos', label: 'Pedidos'/.test(navEnc) && /const marca = \(it, clase\) => icon\(it\.icono/.test(m4) && /dataset\.modulo = modulo/.test(m4) && /miga-mod/.test(m4)
     && pestanas(navCon) <= 4 && /const navDe = \(c\) => NAV\[c\.rol\];/.test(m4) && /'pedir-prov': \(\) => import\('\.\/pedir\.js'\), 'apertura': \(\) => import\('\.\/hoja\.js'\), 'cierre': \(\) => import\('\.\/hoja\.js'\)/.test(m4),
     labels(navEnc) + ' / ' + labels(navGer));
   check('fase 2: Stock sin tercer nivel (Control con filtro Hoy · Semana · Pérdida; Retiros y Conteos se abren desde ahí)', /SUBNAV_CONTROL = \[\['sector', 'Hoy'\], \['control', 'Semana'\], \['perdida', 'Pérdida'\]\]/.test(ui) && /CONTROL_ABRE = \[\['g-retiros', 'Retiros'\], \['conteos', 'Conteos'\]\]/.test(ui) && !/subnav2/.test(ui));
-  check('Compras en tres pasos: 1 Aprobar · 2 Enviar (Por proveedor · Por producto) · 3 Llega · Gasto, con contadores (navCompras)', /SUBNAV_ARMAR = \[\['compras', 'Por proveedor'\], \['por-producto', 'Por producto'\]\];/.test(ui) && /SUBNAV_COMPRAS = \[\['pedidos', '1 Aprobar'\], \['compras', '2 Enviar', SUBNAV_ARMAR\], \['recibir', '3 Llega'\], \['gasto', 'Gasto'\]\]/.test(ui)
-    && /export function navCompras\(actual\)/.test(ui) && /subnav-n/.test(ui) && ['g-pedidos', 'g-por-producto', 'g-recibir', 'g-gasto'].every(f => /navCompras\(/.test(read('js/' + f + '.js'))));
+  check('Compras en tres pasos: 1 Aprobar · 2 Enviar (Por proveedor · Por producto) · 3 Llega · Proveedores, con contadores (navCompras); Gasto en Plata con el subnav de Pagos', /SUBNAV_ARMAR = \[\['compras', 'Por proveedor'\], \['por-producto', 'Por producto'\]\];/.test(ui) && /SUBNAV_COMPRAS = \[\['pedidos', '1 Aprobar'\], \['compras', '2 Enviar', SUBNAV_ARMAR\], \['recibir', '3 Llega'\], \['proveedores', 'Proveedores'\]\]/.test(ui)
+    && /export function navCompras\(actual\)/.test(ui) && /subnav-n/.test(ui) && ['g-pedidos', 'g-por-producto', 'g-recibir', 'g-proveedores'].every(f => /navCompras\(/.test(read('js/' + f + '.js')))
+    && !/navCompras/.test(read('js/g-gasto.js')) && /subnav\(SUBNAV_PAGOS, 'gasto'\)/.test(read('js/g-gasto.js')) && /export const navPagos = \(_ctx\) => SUBNAV_PAGOS;/.test(ui));
   check('fase 2: un solo selector de local (chipsLocal usa selectorLocal)', /selectorLocal\(\{ locales, clave: 'g:local'/.test(read('js/datos.js')) && !/class: 'chip' \+ \(l\.id === localId/.test(read('js/g-stock.js')));
   check('fase 2: Más es una pantalla para todos los roles', /mas: \(\) => import\('\.\/mas\.js'\)/.test(m4));
   const hy = read('js/hoy.js'), gh = read('js/g-hoy.js');
@@ -236,7 +243,7 @@ check('deploy.yml publica stock/ y versiona su SW', /cp -r stock\/\. site\/stock
     && /from '\.\/perdida\.js'/.test(read('js/g-sector.js')) && /from '\.\/perdida\.js'/.test(gh) && /costoUnidad/.test(read('js/g-control.js')));
   check('pérdida: perdida.js es pura (sin DOM ni Supabase)', !/document\.|window\.|from '\.\/(api|ui|datos)\.js'/.test(pe));
   check('pérdida: Hoy de gerencia con "Pérdida de la semana" (Sin explicar · Merma) que abre Stock → Control → Pérdida', /'Pérdida de la semana'/.test(gh) && /'data-grupo': 'perdida'/.test(gh) && /Sin explicar/.test(gh) && /desdeHoy\('perdida'\)/.test(gh));
-  check('pérdida: ruta de gerencia, dentro de Stock, en el SW', /'perdida': \(\) => import\('\.\/g-perdida\.js'\)/.test(m4) && /id: 'hay'[^\n]*incluye: \[[^\]]*'sector', 'control', 'perdida', 'semaforo'/.test(m4) && sw.includes('./js/perdida.js') && sw.includes('./js/g-perdida.js'));
+  check('pérdida: ruta de gerencia, dentro de Stock, en el SW', /'perdida': \(\) => import\('\.\/g-perdida\.js'\)/.test(m4) && /id: 'hay'[^\n]*incluye: \[[^\]]*'sector', 'control', 'perdida'/.test(m4) && sw.includes('./js/perdida.js') && sw.includes('./js/g-perdida.js'));
   check('pérdida: detalle con lo que más pesa, semana anterior y productos clave; sin datos no estima', /'Lo que más pesa'/.test(gpe) && /'Semana anterior'/.test(gpe) && /'Productos clave'/.test(gpe) && /Sin historial todavía/.test(gpe) && /Falta cargar costos/.test(gpe));
   check('pérdida: nada de esto en pantallas del encargado', !['js/pedir.js', 'js/hoy.js', 'js/entrar.js', 'js/contar.js', 'js/hoja.js', 'js/inventario.js', 'js/stock-local.js', 'js/retiros.js'].some(f => /perdida/.test(read(f))) && !/encargado: \{[^}]*perdida/.test(m4));
 

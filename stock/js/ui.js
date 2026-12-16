@@ -264,8 +264,9 @@ export const SUBNAV_PAGOS = [['gasto', 'Gasto'], ['pagos', 'Cuentas'], ['factura
 // Gerencia · Compras: lo que pidió cada local, lo que se manda a proveedores, lo que llega y cuánto se lleva gastado.
 // Armar: los pedidos de los locales por proveedor (aprobar y mandar) o por producto (hoja de armado del depósito).
 export const SUBNAV_ARMAR = [['compras', 'Por proveedor'], ['por-producto', 'Por producto']];
-// Tres pasos en orden: 1 Aprobar (por local), 2 Enviar (por proveedor, solo lo aprobado), 3 Llega (lo enviado). Gasto aparte.
-export const SUBNAV_COMPRAS = [['pedidos', '1 Aprobar'], ['compras', '2 Enviar', SUBNAV_ARMAR], ['recibir', '3 Llega'], ['gasto', 'Gasto']];
+// Tres pasos en orden: 1 Aprobar (por local), 2 Enviar (por proveedor, solo lo aprobado), 3 Llega (lo enviado). Proveedores
+// aparte. Gasto pasó a Plata (dic 2026).
+export const SUBNAV_COMPRAS = [['pedidos', '1 Aprobar'], ['compras', '2 Enviar', SUBNAV_ARMAR], ['recibir', '3 Llega'], ['proveedores', 'Proveedores']];
 // Pendientes de cada paso, para el contador de la pestaña: locales con algo para aprobar, proveedores con algo aprobado
 // para mandar y pedidos en camino (enviados o incompletos).
 // Decidir → Aprobar: qué local abrir y resaltar en el paso 1 (sessionStorage).
@@ -295,9 +296,10 @@ export function navCompras(actual) {
   el.refrescar();
   return el;
 }
-// En gerencia Gasto está en Compras; la contadora (sin Compras) lo sigue viendo en Pagos.
-export const navPagos = (ctx) => (ctx.rol === 'gerencia' ? SUBNAV_PAGOS.filter(([id]) => id !== 'gasto') : SUBNAV_PAGOS);
-export const SUBNAV_CATALOGO = [['catalogo', 'Productos'], ['categorias', 'Categorías'], ['proveedores', 'Proveedores'], ['locales', 'Locales']];
+// Pagos con Gasto, igual para gerencia (en Plata) y la contadora.
+export const navPagos = (_ctx) => SUBNAV_PAGOS;
+// Catálogo (dentro de Stock en gerencia): productos y categorías. Proveedores está en Compras y los datos de los locales en Locales.
+export const SUBNAV_CATALOGO = [['catalogo', 'Productos'], ['categorias', 'Categorías']];
 // Gerencia · Stock en 3 pestañas: Qué hay (la foto de ahora), Control (lo que pasó, con filtro Hoy · Semana · Pérdida; desde ahí se
 // abren Retiros del Shopping y Conteos guardados) y Lugares (cómo está armado cada local). Elaborados pasó a Cocina.
 export const SUBNAV_CONTROL = [['sector', 'Hoy'], ['control', 'Semana'], ['perdida', 'Pérdida']];
