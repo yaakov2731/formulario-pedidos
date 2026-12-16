@@ -51,6 +51,20 @@ export function parseNum(s) {
   return Number.isFinite(v) ? v : null;
 }
 
+// Los pedidos de la semana (que arranca el lunes) cierran el miércoles (getDay() = 3) al terminar el día.
+export const DIA_CIERRE = 3;
+// Franja de gerencia en Compras: "Cierre de pedidos · miércoles · faltan N h" (o "N d" si faltan más de 48 h); pasado el
+// miércoles, la semana ya cerró y la nueva arranca el lunes.
+export function textoCierrePedidos(ahora = new Date()) {
+  const d = new Date(ahora);
+  const lunes = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  const fin = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + DIA_CIERRE); // fin del miércoles (jueves 0 h)
+  const ms = fin - d;
+  if (ms <= 0) return { abierto: false, texto: 'Cierre de pedidos · miércoles · cerrado, la semana nueva arranca el lunes' };
+  const horas = Math.ceil(ms / 3600000);
+  return { abierto: true, horas, texto: `Cierre de pedidos · miércoles · faltan ${horas > 48 ? Math.ceil(horas / 24) + ' d' : horas + ' h'}` };
+}
+
 // Suma escrita con el teclado del conteo: "4+3,5+1" → { terminos: [4, 3.5, 1], total: 8.5 }. Los términos vacíos (un
 // "+" al final) no cuentan. Sin "+" o con un término que no se entiende → null.
 export function sumaDeTexto(texto) {

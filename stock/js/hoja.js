@@ -7,7 +7,7 @@
 //   sin 0032 se guarda por sector con hoja_contar). El encargado nunca ve plata.
 // Shopping (no elabora): la hoja por sector de antes (Apertura → Durante el día → Cierre), sin cambios.
 // Los sectores son los lugares del local (0025_lugares.sql); si no hay, la hoja es una sola para todo el local.
-import { mount, h, tokens, fmtNum, parseNum, porTexto, lsGet, lsSet, lsDel, esCarta, esBulto, factorDe, plural, fechaLarga, porLugar, SIN_LUGAR, jornadaISO, elabora, textoBulto, norm, enBultos, sumarDias, hoyISO, esFlorida, entregaHoy, sumaDeTexto } from './util.js';
+import { mount, h, tokens, fmtNum, parseNum, porTexto, lsGet, lsSet, lsDel, esCarta, esBulto, factorDe, plural, fechaLarga, porLugar, SIN_LUGAR, jornadaISO, elabora, textoBulto, norm, enBultos, sumarDias, hoyISO, esFlorida, entregaHoy, sumaDeTexto, DIA_CIERRE } from './util.js';
 import { swr, cargarCatalogo, cargarLocales, hojaDelDia, hojaContar, hojaAnotar, hojaBorrar, hojaGuardar, sinHojaSQL, mensajeError, datosReposicion, misOrdenes, cargarProveedoresBasico, entradasRecientes } from './api.js';
 import { buscar as buscarProds, frecuencia, anotarUso } from './busqueda.js';
 import { esqueleto, vacio, banner, toast, icon, hoja as hojaModal, stepper, tituloGrande, botonFijo, teclado, aplicarTecla, barraProgreso } from './ui.js';
@@ -369,7 +369,7 @@ async function renderDia(root, ctx, ruta = 'hoja') {
     const lunes = sumarDias(hoyISO(), -((dow + 6) % 7));
     const semana = ordenes.filter(o => o.estado !== 'cancelada' && String(o.creado_en).slice(0, 10) >= lunes);
     const items = [];
-    if (dow >= 1 && dow <= 3 && !semana.length) items.push(['pedir', dow === 3 ? 'El pedido de la semana cierra hoy' : 'El pedido de la semana cierra el miércoles', '#/pedir']);
+    if (dow >= 1 && dow <= DIA_CIERRE && !semana.length) items.push(['pedir', dow === DIA_CIERRE ? 'El pedido de la semana cierra hoy' : 'El pedido de la semana cierra el miércoles', '#/pedir']);
     if (dow === 5) {
       const fl = [...provs.values()].find(p => esFlorida(p.nombre));
       if (fl && !semana.some(o => o.proveedor_id === fl.id)) items.push(['pedir', 'Hoy se pide a ' + fl.nombre + ' para el sábado', '#/pedir']);

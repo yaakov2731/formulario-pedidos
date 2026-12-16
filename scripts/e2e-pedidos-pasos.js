@@ -124,8 +124,12 @@ async function escrituras(c, db) {
     ok(cols === 'Producto,Cantidad,Unidad,Precio,Subtotal', 'tabla Producto · Cantidad · Unidad · Precio · Subtotal · ' + cols);
     ok((await umo.locator('.ap-g th').allTextContents()).join(',') === 'Barcena,Distribuidora Florida', 'agrupado por proveedor');
     ok(await umo.locator('[data-accion="aprobar-local"]').innerText() === 'Aprobar Umo Grill' && await umo.locator('[data-accion="agregar"]').count() === 1, 'botones "Agregar producto" y "Aprobar Umo Grill"');
-    const quiet = await p.locator('[data-no-pidieron]').innerText();
-    ok(/No pidieron esta semana: Brooklyn/.test(quiet), 'línea gris "No pidieron esta semana: Brooklyn" · ' + quiet);
+    const sin = await p.locator('.ap-sin').evaluateAll(es => es.map(e => e.dataset.localNombre));
+    const wa = await p.locator('.ap-sin [data-accion="avisar"]').getAttribute('href');
+    ok(sin.join(',') === 'Brooklyn' && /^https:\/\/wa\.me\/\?text=.*Brooklyn/.test(decodeURIComponent(wa)), 'ticket punteado "Brooklyn · No pidió esta semana" con "Avisar por WhatsApp" (sin número) · ' + sin.join(',') + ' · ' + wa);
+    ok(await p.locator('[data-cierre]').innerText() === 'Cierre de pedidos · miércoles · cerrado, la semana nueva arranca el lunes', 'franja de cierre: el domingo ya cerró · ' + await p.locator('[data-cierre]').innerText());
+    ok(await p.locator('[data-pase-pie]').innerText().then(t => /3 de 4 locales pidieron · 7 productos/.test(t)) && await p.locator('[data-pase-pie] a[href="#/compras"]').count() === 1, 'pie "3 de 4 locales pidieron · 7 productos" y "Armar por proveedor →" · ' + (await p.locator('[data-pase-pie]').innerText()).replace(/\n/g, ' / '));
+    ok(await p.locator(`.ap-local[data-local="${L.umo}"][data-estado="viejo"]`).count() === 1 && await p.locator(`.ap-local[data-local="${L.tre}"][data-estado="nuevo"]`).count() === 1, 'franja naranja si espera más de un día (Umo, del sábado) y azul si es nuevo (Trento, de hoy)');
     ok(await p.locator('.ap-cargar[href="#/cargar"]').count() === 1, 'enlace "Cargar pedido para un local"');
     ok(await p.locator('[data-accion="borrar-todo"]').count() === 0 && await p.locator('.zona-pruebas').count() === 0, 'sin "Borrar todos los pedidos" en Compras');
     ok(await sinDesborde(p), '1300: paso 1 sin desborde');
