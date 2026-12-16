@@ -3,7 +3,7 @@
 //   y "Aprobar <Local>" pasa a aprobado todo lo que tiene proveedor (lo que no, queda acá con "Falta proveedor").
 // 2 Enviar (#/compras): solo lo aprobado, por proveedor sumando todos los locales; cada producto se puede pasar a otro
 //   proveedor o destildar, y se manda por WhatsApp o se imprime. El paso 3 (Llega) es g-recibir.js.
-import { mount, h, norm, fmtNum, fmtMoney, parseNum, groupBy, porTexto, fechaCorta, lsGet, lsSet, hoyISO, sumarDias, tokens, coincide, esCarta, plural } from './util.js';
+import { mount, h, norm, fmtNum, fmtMoney, parseNum, groupBy, porTexto, fechaCorta, lsGet, lsSet, hoyISO, sumarDias, tokens, coincide, esCarta, plural, textoCierrePedidos } from './util.js';
 import { swr, guardaExcluidos, marcarExcluidos, ordenesPorEstado, ordenesHistorial, actualizarOrden, actualizarItem, agregarItem, borrarItem, moverItem, crearOrdenSolo, guardarProducto, mensajeError } from './api.js';
 import { G, cargarG, nombreLocal, razonLocal } from './datos.js';
 import { esqueleto, vacio, banner, toast, icon, hoja, navCompras, CLAVE_VER_LOCAL } from './ui.js';
@@ -292,16 +292,20 @@ export async function render(root, ctx, id) {
     const quienes = [...new Set(os.map(o => o.cargado_por_nombre).filter(Boolean))].join(', ');
     const nota = (os.find(o => o.nota) || {}).nota || '';
     const totEl = h('b', { class: 'ap-total num', text: fmtMoney(totalLocal(os)) });
+    // Franja de color del ticket (Pase de cocina): azul = nuevo; naranja = espera desde hace más de un día.
+    const dias = Math.floor((Date.now() - new Date(primero.creado_en).getTime()) / 86400000);
+    const estado = dias >= 1 ? 'viejo' : 'nuevo';
+    const marca = h('span', { class: 'ap-marca', text: estado === 'viejo' ? `Esperando · ${dias === 1 ? '1 día' : dias + ' días'}` : 'Nuevo' });
     const sub = [quienes ? 'Pidió ' + quienes : 'Pedido', fechaCorta(primero.creado_en), `${items.length} ${items.length === 1 ? 'producto' : 'productos'}`,
       nProv ? `${nProv} ${nProv === 1 ? 'proveedor' : 'proveedores'}` : null].filter(Boolean).join(' · ');
     const cab = h('header', { class: 'ap-head' },
-      h('div', { class: 'ap-tit' },
+      h('div', { class: 'ap-tit' }, marca,
         h('h2', { class: 'ap-local-n' }, h('span', { text: nombre }), faltaProv ? h('span', { class: 'chip-falta', text: 'Falta proveedor' }) : null),
         h('p', { class: 'ap-sub', text: sub }),
         nota ? h('p', { class: 'ap-nota', text: 'Nota: ' + nota }) : null),
       totEl);
     if (!abierto) {
-      return h('section', { class: 'ticket ap-local is-plegado', 'data-local': lid, 'data-local-nombre': nombre }, cab,
+      return h('section', { class: 'ticket ap-local is-plegado', 'data-local': lid, 'data-local-nombre': nombre, 'data-estado': estado }, cab,
         h('button', { class: 'btn btn-ghost btn-block ap-abrir', type: 'button', 'data-accion': 'abrir-local', text: 'Revisar y aprobar', on: { click: () => { abiertos.add(lid); pintar(); } } }));
     }
     const conProv = os.filter(o => o.estado === 'borrador' && o.proveedor_id);
@@ -320,7 +324,7 @@ export async function render(root, ctx, id) {
           h('td', { class: 'num ap-c-precio', text: precio(it) ? fmtMoney(precio(it)) : '—' }),
           subEl);
       })]);
-    return h('section', { class: 'ticket ap-local', 'data-local': lid, 'data-local-nombre': nombre }, cab,
+    return h('section', { class: 'ticket ap-local is-abierto', 'data-local': lid, 'data-local-nombre': nombre, 'data-estado': estado }, cab,
       h('div', { class: 'acciones ap-acc' },
         h('button', { class: 'btn btn-ghost', type: 'button', 'data-accion': 'agregar', on: { click: () => hojaAgregar({ base: os, locales: [lid], estado: 'borrador', alListo: pintar }) } },
           icon('mas', 18), h('span', { text: 'Agregar producto' })),
@@ -349,13 +353,30 @@ export async function render(root, ctx, id) {
     const desde = lunes();
     const activos = G.locales.filter(l => l.activo !== false);
     const conPedido = new Set(ordenes.filter(o => o.estado !== 'cancelada' && String(o.creado_en).slice(0, 10) >= desde).map(o => o.local_id));
-    const noPidieron = activos.filter(l => !conPedido.has(l.id)).map(l => l.nombre).sort(porTexto);
+    const sinPedido = activos.filter(l => !conPedido.has(l.id)).sort((a, b) => porTexto(a.nombre, b.nombre));
     const yaAprobados = activos.filter(l => !porLocal.some(x => x.lid === l.id) && ordenes.some(o => o.local_id === l.id && o.estado === 'aprobada' && o.proveedor_id)).map(l => l.nombre).sort(porTexto);
+    // Local que no pidió: ticket punteado con "Avisar por WhatsApp" (al número de avisos del local si lo tiene; si no,
+    // WhatsApp pregunta a quién mandarlo).
+    const avisar = (l) => {
+      const tel = (Array.isArray(l.avisos_whatsapp) ? l.avisos_whatsapp : []).map(x => String(x).replace(/\D/g, '')).find(Boolean) || '';
+      const txt = `Hola, falta el pedido de esta semana de ${l.nombre}. Los pedidos cierran el miércoles.`;
+      return `https://wa.me/${tel}?text=${encodeURIComponent(txt)}`;
+    };
+    const ticketSin = (l) => h('section', { class: 'ticket ap-sin', 'data-local': l.id, 'data-local-nombre': l.nombre },
+      h('span', { class: 'ap-marca', text: 'Sin pedido' }), h('h2', { class: 'ap-local-n', text: l.nombre }), h('p', { class: 'ap-sub', text: 'No pidió esta semana' }),
+      h('a', { class: 'btn btn-ghost btn-block ap-avisar', href: avisar(l), target: '_blank', rel: 'noopener', 'data-accion': 'avisar' }, icon('whatsapp', 18), h('span', { text: 'Avisar por WhatsApp' })));
+    const nProductos = porLocal.reduce((n, x) => n + x.os.reduce((m, o) => m + visibles(o).length, 0), 0);
+    const cierre = textoCierrePedidos(new Date());
     return [
-      ...(porLocal.length ? porLocal.map(x => ticketLocal(x.lid, x.os, abiertos.has(x.lid)))
-        : [vacio('Nada para aprobar', 'Cuando un local mande su pedido aparece acá, un ticket por local.')]),
+      h('div', { class: 'pase-cierre' + (cierre.abierto ? '' : ' is-cerrado'), 'data-cierre': '' }, icon('hoy', 18), h('span', { text: cierre.texto })),
+      h('div', { class: 'pase-grid' },
+        ...(porLocal.length ? porLocal.map(x => ticketLocal(x.lid, x.os, abiertos.has(x.lid)))
+          : [vacio('Nada para aprobar', 'Cuando un local mande su pedido aparece acá, un ticket por local.')]),
+        ...sinPedido.map(ticketSin)),
       yaAprobados.length ? h('p', { class: 'quiet', 'data-aprobados': '' }, 'Ya aprobado: ', h('b', { text: yaAprobados.join(', ') }), ' · ', h('a', { href: '#/compras', text: 'ir al paso 2' })) : null,
-      noPidieron.length ? h('p', { class: 'quiet', 'data-no-pidieron': '' }, 'No pidieron esta semana: ', h('b', { text: noPidieron.join(', ') })) : null
+      h('footer', { class: 'pase-pie', 'data-pase-pie': '' },
+        h('span', { class: 'num', text: `${activos.length - sinPedido.length} de ${activos.length} locales pidieron · ${nProductos} ${nProductos === 1 ? 'producto' : 'productos'}` }),
+        h('a', { class: 'btn btn-primary pase-armar', href: '#/compras', 'data-accion': 'armar' }, h('span', { text: 'Armar por proveedor →' })))
     ];
   }
 
@@ -617,7 +638,8 @@ export async function render(root, ctx, id) {
     return h('section', { class: 'grupo-prov pp' + (sinProv ? ' sin-prov' : ''), 'data-prov': nombre },
       h('header', { class: 'pp-head' },
         h('div', { class: 'pp-tit' }, h('h2', { class: 'gp-t', text: nombre }),
-          h('p', { class: 'pp-sub', text: `${nProd} ${prods.length === 1 ? 'producto' : 'productos'} · ${locs.length} ${locs.length === 1 ? 'local' : 'locales'}` })),
+          h('p', { class: 'pp-sub', text: `${nProd} ${prods.length === 1 ? 'producto' : 'productos'} · ${locs.length} ${locs.length === 1 ? 'local' : 'locales'}` }),
+          prov && prov.dias_entrega ? h('p', { class: 'pp-entrega', text: 'Entrega: ' + prov.dias_entrega }) : null),
         h('div', { class: 'pp-meta' },
           h('span', { class: claseEstado(estadoDeVarias(os)), 'data-estado': estadoDeVarias(os), text: textoEstado(estadoDeVarias(os)) }),
           tot ? h('span', { class: 'gp-c', text: `≈ ${fmtMoney(tot)}` }) : null)),
@@ -629,14 +651,24 @@ export async function render(root, ctx, id) {
         h('div', { class: 'pp-fila pp-h' + (sinProv ? '' : ' con-chk'), style: estilo, 'aria-hidden': 'true' }, sinProv ? null : h('span', { text: 'Pedir' }), h('span', { text: 'Producto' }),
           h('div', { class: 'pp-locs' }, locs.map(lid => h('span', { class: 'pp-c', text: nombreLocal(lid) }))), h('span', { class: 'pp-h-tot', text: 'Total' }), h('span', { text: sinProv ? 'Proveedor' : 'Pasar a otro proveedor' })),
         filas),
-      h('div', { class: 'acciones' }, btnSugeridos, btnAgregar, btnPrint, btnWA));
+      h('div', { class: 'acciones pp-acciones' }, btnSugeridos, btnAgregar, btnPrint, btnWA));
   }
+  // Fila de proveedores arriba (Pase de cocina): un toque baja a su tarjeta.
+  const chipsProv = (provs, g) => h('nav', { class: 'pp-chips', 'aria-label': 'Proveedores' }, provs.map(p => {
+    const nom = nombreProv(p);
+    const n = new Set(g.get(p).flatMap(o => o.orden_items.map(i => i.producto_id))).size;
+    return h('button', { class: 'pp-chip', type: 'button', 'data-ir-prov': nom, on: { click: () => {
+      const el = [...document.querySelectorAll('.grupo-prov.pp[data-prov]')].find(x => x.getAttribute('data-prov') === nom);
+      if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); document.querySelectorAll('.grupo-prov.pp.is-ver').forEach(x => x.classList.remove('is-ver')); el.classList.add('is-ver'); }
+    } } }, h('span', { text: nom }), h('b', { class: 'num', text: String(n) }));
+  }));
 
   function vistaProveedor() {
     const g = groupBy(aprobadas(), o => o.proveedor_id);
     const provs = [...g.keys()].sort((a, b) => porTexto(nombreProv(a), nombreProv(b)));
     const chkRecordar = h('input', { type: 'checkbox', checked: recordar, on: { change: (e) => { recordar = e.target.checked; lsSet('g:ped:recordar', recordar); } } });
     return [
+      provs.length > 1 ? chipsProv(provs, g) : null,
       provs.length ? h('div', { class: 'pp-barra' },
         h('label', { class: 'check pp-recordar' }, chkRecordar, h('span', { text: 'Al cambiar el proveedor de un producto, guardarlo para los próximos pedidos' })),
         provs.length > 1 ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'data-accion': 'imprimir-todos', on: { click: async () => {

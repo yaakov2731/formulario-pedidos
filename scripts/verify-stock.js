@@ -254,13 +254,24 @@ check('deploy.yml publica stock/ y versiona su SW', /cp -r stock\/\. site\/stock
 
   // ---- Rediseño de cero (Guiado para el encargado, Semáforo para gerencia) ----
   const css = read('css/stock.css'), pd = read('js/pedir.js'), gd = read('js/g-decidir.js'), gs = read('js/g-semaforo.js'), gl = read('js/g-local.js');
-  check('rediseño v3 "Acero y comanda": sin Geist ni degradés; un solo tema claro para todos los roles (#E9EAEC, tickets #FFFFFF, texto #141518, rojo #D3361F), Archivo + JetBrains Mono', !/Geist/i.test(css + html + ui) && !/gradient\(/.test(css)
-    && /:root \{\s*color-scheme: light;\s*--bg: #E9EAEC;/.test(css) && /--surface: #FFFFFF;/.test(css) && /--text: #141518;/.test(css) && /--accent: #D3361F;/.test(css) && /--font-num: "JetBrains Mono"/.test(css) && /--title-case: none;/.test(css)
-    && !/:root\[data-rol=/.test(css) && !/:root\[data-modulo=/.test(css) && !/prefers-color-scheme: dark/.test(css)
-    && /family=Archivo:/.test(html) && /JetBrains\+Mono/.test(html) && !/Barlow|Sora|Manrope/.test(html) && /media="print" onload/.test(html) && /dataset\.rol = c\.rol/.test(m4) && /colorBarra\(c\.rol\)/.test(m4));
+  check('temas por rol (dic 2026): base "Acero y comanda" para Entrar y administración (#E9EAEC, rojo #D3361F, Archivo); encargado "Etiqueta de depósito" (#E4E5E1, amarillo #F4CE3A con texto grafito #1D2125, IBM Plex Sans Condensed + IBM Plex Mono) y gerencia "Pase de cocina" (#EDEBE5, azul #24408E, Space Grotesk + Inter); sin Geist, degradés ni modo oscuro', !/Geist/i.test(css + html + ui) && !/gradient\(/.test(css)
+    && /:root \{\s*color-scheme: light;\s*--bg: #E9EAEC;/.test(css) && /--accent: #D3361F;/.test(css) && /--title-case: none;/.test(css)
+    && /:root\[data-rol="encargado"\] \{[^}]*--bg: #E4E5E1;[^}]*--text: #1D2125;[^}]*--accent: #F4CE3A;[^}]*--accent-ink: #1D2125;[^}]*--font: "IBM Plex Sans Condensed"[^}]*--font-num: "IBM Plex Mono"/.test(css)
+    && /:root\[data-rol="gerencia"\] \{[^}]*--bg: #EDEBE5;[^}]*--text: #17181B;[^}]*--accent: #24408E;[^}]*--accent-ink: #FFFFFF;[^}]*--font: "Inter"[^}]*--font-display: "Space Grotesk"/.test(css)
+    && !/:root\[data-modulo=/.test(css) && !/prefers-color-scheme: dark/.test(css)
+    && /family=Archivo:/.test(html) && /IBM\+Plex\+Sans\+Condensed/.test(html) && /IBM\+Plex\+Mono/.test(html) && /Space\+Grotesk/.test(html) && /family=Inter:/.test(html) && !/Barlow|Sora|Manrope/.test(html) && /media="print" onload/.test(html)
+    && /dataset\.rol = c\.rol/.test(m4) && /colorBarra\(c\.rol\)/.test(m4) && /encargado: '#1D2125', gerencia: '#EDEBE5'/.test(m4) && /recordarRol\(''\)/.test(m4)
+    && /localStorage\.getItem\('stock:rol'\)/.test(html) && /fonts\.gstatic\.com/.test(read('sw.js')));
   check('rediseño v3: módulos sin color propio (tickets neutros, Problemas en negro) y el chip de módulo solo marca la pestaña activa en rojo', /--mod-stock: var\(--surface\)/.test(css) && /--mod-problemas: var\(--ink\)/.test(css) && /\.tab\.is-active \.chip-mod \{ background: var\(--accent\); \}/.test(css));
   check('rediseño: contar guiado en hoja.js (teclado propio, sin input) y una sola llamada a hojaGuardar para lista y guiada', /function pintarGuiada/.test(hj) && /teclado\(/.test(hj) && (hj.match(/hojaGuardar\(/g) || []).length === 1
     && /hoja-dia:\$\{lid\}:\$\{fecha\}:\$\{tipo\}/.test(hj) && /Ayer/.test(hj) && /Van en 0/.test(hj) && !/h\('input'[^\n]*gd-/.test(hj));
+  { const UT = await import(pathToFileURL(S('js/util.js')).href);
+    const s1 = UT.sumaDeTexto('4+3,5+1'), s2 = UT.sumaDeTexto('4+');
+    check('conteo con "+": sumaDeTexto suma los términos (4 + 3,5 + 1 = 8,5), ignora el "+" del final y sin "+" o con basura da null', s1 && s1.total === 8.5 && s1.terminos.join() === '4,3.5,1' && s2 && s2.total === 4 && UT.sumaDeTexto('7') === null && UT.sumaDeTexto('4+x') === null);
+    const cLun = UT.textoCierrePedidos(new Date(2026, 10, 16, 9, 0)), cMie = UT.textoCierrePedidos(new Date(2026, 10, 18, 20, 30)), cDom = UT.textoCierrePedidos(new Date(2026, 10, 22, 10, 0));
+    check('Pase de cocina: franja de cierre con el miércoles (DIA_CIERRE): "faltan N d" si son más de 48 h, "faltan N h" si no, y cerrado después', UT.DIA_CIERRE === 3 && cLun.texto === 'Cierre de pedidos · miércoles · faltan 3 d' && cMie.texto === 'Cierre de pedidos · miércoles · faltan 4 h' && !cDom.abierto && /cerrado/.test(cDom.texto) && /dow === DIA_CIERRE/.test(hj));
+    check('conteo con "+": la tecla es opcional (teclado({ extra })), solo la guiada la pide y la suma va aparte en el borrador (clave e) con el TOTAL en vals', /extra = \[\]/.test(ui) && /extra\.includes\('\+'\)/.test(ui) && /e\.key === '\+' && conMas/.test(ui)
+      && (hj.match(/extra: \['\+'\]/g) || []).length === 1 && /e: Object\.fromEntries\(exprs\)/.test(hj) && /vals\.set\(p\.id, numTx\(suma\.total\)\)/.test(hj)); }
   check('rediseño: Hoy con botones grandes (Abrir → #/apertura, Cerrar → #/cierre, Pedir → #/pedir) y sin anillo', /botonGrande\(/.test(hy) && /'#\/apertura'/.test(hy) && /'#\/cierre'/.test(hy) && /'#\/pedir'/.test(hy) && !/'#\/pedir-prov/.test(hy) && !/avanceDelDia|av-anillo/.test(hy + css));
   check('Hacer pedido: una sola pantalla (#/pedir con Sugerido · Todo el catálogo; #/pedir-prov redirige) y Revisar manda una orden borrador por proveedor con enviarGrupo', (pd.match(/await enviarGrupo\(/g) || []).length === 1 && /async function enviarGrupo/.test(pd) && /Mandar pedido/.test(pd)
     && /'Sugerido'/.test(pd) && /'Todo el catálogo'/.test(pd) && /id === 'pedir-prov'/.test(pd) && /location\.replace\(/.test(pd) && !/function pintarProveedores|chip-mio|MI_PEDIDO|FRECUENTES|Buscar otro producto/.test(pd + css)

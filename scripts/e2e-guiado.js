@@ -82,12 +82,13 @@ const UMO = ['coca', 'cerveza', 'limon', 'servilleta', 'chorizo', 'molleja', 'mo
     await p.waitForSelector('.gd[data-modo="apertura"]');
     ok(await p.evaluate(() => location.hash) === '#/apertura', `${n}: Abrir → #/apertura`);
     ok(await p.locator('.gd input, .gd textarea').count() === 0 && await p.evaluate(() => !/INPUT|TEXTAREA/.test(document.activeElement.tagName)), `${n}: guiada sin campos ni foco en un campo (no abre el teclado del teléfono)`);
-    ok(await p.locator('.tecl button').count() === 12, `${n}: teclado de 12 teclas`);
+    ok(await p.locator('.tecl button').count() === 13 && await p.locator('.tecl [data-tecla="+"]').count() === 1, `${n}: teclado de 12 teclas más "+"`);
     const total = UMO.length;
     ok(await txt(p, '[data-guiada="n"]') === `1 de ${total}`, `${n}: "1 de ${total}"`);
     const prod1 = await txt(p, '[data-guiada="producto"]');
     ok(/^Ayer quedaron /.test(await txt(p, '[data-guiada="anterior"]')), `${n}: apertura muestra "Ayer quedaron N" · ${await txt(p, '[data-guiada="anterior"]')}`);
-    ok(/^Siguiente: /.test(await txt(p, '[data-guiada="siguiente"]')), `${n}: botón "Siguiente: <producto>"`);
+    ok(await txt(p, '[data-guiada="siguiente"]') === 'Siguiente →' && /^Siguiente: .+/.test(await p.locator('[data-guiada="siguiente"]').getAttribute('aria-label')), `${n}: botón "Siguiente →" (el próximo producto queda en aria-label)`);
+    ok(await txt(p, '[data-guiada="codigo"]') === 'C-001', `${n}: la etiqueta muestra el código del producto · ${await txt(p, '[data-guiada="codigo"]')}`);
     const lugar = await p.locator('[data-guiada="lugar"]').textContent();
     ok(lugar === 'Barra1 de 4 acá', `${n}: encabezado de lugar con el avance ahí · ${lugar}`);
     const fifo1 = await p.locator('[data-guiada="fifo"] [data-fifo]').evaluateAll(xs => xs.map(x => x.textContent));
@@ -102,6 +103,20 @@ const UMO = ['coca', 'cerveza', 'limon', 'servilleta', 'chorizo', 'molleja', 'mo
     ok((await txt(p, '[data-guiada="valor"]')).startsWith('1,5'), `${n}: coma decimal (1,5)`);
     await tecla(p, 'borrar');
     ok((await txt(p, '[data-guiada="valor"]')).startsWith('1,'), `${n}: borrar saca el último dígito`);
+    // "No hay": cuenta 0 y pasa al siguiente; el borrador muestra la hora en que se guardó.
+    await p.locator('[data-guiada="no-hay"]').click();
+    ok(await txt(p, '[data-guiada="n"]') === `3 de ${total}`, `${n}: "No hay" pasa al siguiente`);
+    await p.locator('[data-guiada="anterior-btn"]').click();
+    ok((await txt(p, '[data-guiada="valor"]')).startsWith('0'), `${n}: "No hay" deja el producto en 0`);
+    ok(/^Se guarda solo en este celular · \d\d:\d\d$/.test(await txt(p, '[data-guiada="guardado"]')), `${n}: "Se guarda solo en este celular · hh:mm" · ${await txt(p, '[data-guiada="guardado"]')}`);
+    // "+": suma lo que hay en dos o más lugares (también con el "+" del teclado físico); queda el total.
+    const prod2 = await txt(p, '[data-guiada="producto"]');
+    await tecla(p, '4'); await p.keyboard.press('+'); await tecla(p, '3'); await tecla(p, ','); await tecla(p, '5'); await tecla(p, '+'); await tecla(p, '1');
+    const vSuma = (await txt(p, '[data-guiada="valor"]')).replace(/\s+/g, ' ');
+    ok(/^4 \+ 3,5 \+ 1 = 8,5 /.test(vSuma), `${n}: suma "4 + 3,5 + 1 = 8,5" · ${vSuma}`);
+    await tecla(p, 'borrar'); await tecla(p, 'borrar');
+    ok((await txt(p, '[data-guiada="valor"]')).replace(/\s+/g, ' ').startsWith('4 + 3,5 = 7,5'), `${n}: borrar saca el último término y el "+" · ${(await txt(p, '[data-guiada="valor"]')).replace(/\s+/g, ' ')}`);
+    await tecla(p, '+'); await tecla(p, '1');
     await p.locator('[data-guiada="anterior-btn"]').click();
     ok(await txt(p, '[data-guiada="producto"]') === prod1 && (await txt(p, '[data-guiada="valor"]')).startsWith('5'), `${n}: Anterior vuelve con el mismo valor`);
     if (ancho === 390) ok(await sinDesborde(p), `${n}: guiada sin desborde`);
@@ -118,12 +133,16 @@ const UMO = ['coca', 'cerveza', 'limon', 'servilleta', 'chorizo', 'molleja', 'mo
     await p.reload();
     await p.waitForSelector('.gd[data-modo="apertura"]');
     ok((await txt(p, '[data-guiada="valor"]')).startsWith('5') || await txt(p, '[data-guiada="producto"]') !== prod1, `${n}: al recargar retoma el borrador`);
+    await p.locator('[data-guiada="siguiente"]').click();
+    ok(await txt(p, '[data-guiada="producto"]') === prod2 && /^4 \+ 3,5 \+ 1 = 8,5 /.test((await txt(p, '[data-guiada="valor"]')).replace(/\s+/g, ' ')), `${n}: al recargar la suma sigue (valor y posición)`);
+    const idSuma = await p.evaluate((nombre) => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^stock:hoja-dia:/.test(k) || !/apertura$/.test(k)) continue; const b = JSON.parse(localStorage.getItem(k)); return Object.keys(b.e || {})[0] || null; } return null; }, prod2);
     const antes = llamadas(db, 'hoja_guardar').length;
     await p.locator('[data-guiada="atajo"]').click();
     await p.waitForSelector('.hoy-top');
     const gA = llamadas(db, 'hoja_guardar').slice(antes);
     ok(gA.length === 1 && gA[0].p_tipo === 'apertura' && gA[0].p_items.length === total, `${n}: una sola llamada a hoja_guardar (apertura, ${total} productos)`);
     ok(Number((gA[0].p_items.find(i => i.producto_id === idPrimero) || {}).cantidad) === 5, `${n}: guarda el 5 corregido`);
+    ok(idSuma && Number((gA[0].p_items.find(i => i.producto_id === idSuma) || {}).cantidad) === 8.5, `${n}: guarda el total de la suma (8,5) · ${idSuma}`);
     ok(await p.evaluate(() => location.hash) === '#/hoy' && await p.locator('[data-hecho="Abrir el local"]').count() === 1, `${n}: vuelve a Hoy con la apertura tildada`);
     ok(/de 7/.test(await txt(p, '[data-hecho="Abrir el local"]')), `${n}: lo hecho dice "n de n" · ${await txt(p, '[data-hecho="Abrir el local"]')}`);
     const sel = db.log.filter(l => l.rol === 'encargado' && (l.t === 'movimientos' || l.t === 'producciones')).map(l => l.sel);
