@@ -2392,3 +2392,50 @@ body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; 
 .vista.entra > :not(.pill, .btn-fijo, .toolbar-fija) { animation: entra-suave 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes entra-suave { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .vista.entra > * { animation: none; } .tab svg { transition: none; } .tab.is-active svg { transform: none; } }
+
+/* =====================================================================================================================
+   Hoy del encargado, opción A "Lo que sigue arriba" (2026-12-09): tarjeta roja "Ahora", lista "Después" con el momento
+   del turno a la izquierda, lo hecho en verde y accesos al pie. Mismos tokens de Acero y comanda.
+   ===================================================================================================================== */
+.hoy-a { display: flex; flex-direction: column; gap: 16px; max-width: 620px; }
+.hoy-a .hoy-top { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.hoy-top-f { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.hoy-top-f h1 { margin: 0; }
+.hoy-cuenta { flex: none; font-size: 14px; font-weight: 700; background: var(--surface); border-radius: 999px; padding: 6px 12px; box-shadow: var(--shadow-1); white-space: nowrap; }
+.hoy-a .prog { margin-top: 10px; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.hoy-a .prog i { display: block; height: 100%; border-radius: 999px; background: var(--done, #2E7D4F); }
+.hoy-ahora { display: flex; flex-direction: column; gap: 4px; padding: 18px 18px 16px; border-radius: 18px; background: var(--accent); color: var(--accent-ink); text-decoration: none; box-shadow: 0 12px 28px -12px var(--accent); }
+.hoy-ahora:active { transform: scale(0.99); }
+.hoy-ahora-k { font-size: 13px; font-weight: 700; opacity: 0.9; }
+.hoy-ahora-t { font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; margin-top: 4px; }
+.hoy-ahora-s { font-size: 15px; opacity: 0.92; }
+.hoy-ahora-b { display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; margin-top: 10px; border-radius: 14px; background: #FFFFFF; color: var(--accent); font-size: 17px; font-weight: 800; }
+.hoy-ahora.is-calma { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); }
+.hoy-ahora.is-calma .hoy-ahora-k, .hoy-ahora.is-calma .hoy-ahora-s { color: var(--text-2); opacity: 1; }
+.hoy-sig .lg-t { margin: 0 4px 8px; }
+.hoy-l, .hoy-hecho { list-style: none; margin: 0; padding: 0; }
+.hoy-l { background: var(--surface); border-radius: var(--r-card, 14px); box-shadow: var(--shadow-1); overflow: hidden; }
+.hoy-l li + li { border-top: 1px solid var(--sep); }
+.hoy-f { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; color: var(--text); text-decoration: none; }
+.hoy-f > svg { flex: none; color: var(--text-3); }
+.hoy-f-k { flex: none; width: 62px; font-size: 13px; font-weight: 700; color: var(--text-2); }
+.hoy-f-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.hoy-f-tx b { font-size: 16px; font-weight: 700; }
+.hoy-f-tx small { font-size: 14px; color: var(--text-2); }
+.hoy-f.is-espera .hoy-f-tx b { color: var(--text-2); }
+.hoy-hecho { display: grid; gap: 8px; }
+.hoy-ok { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #E6F1EA; color: #1F5A38; }
+.hoy-ok-i { flex: none; display: flex; }
+.hoy-ok-tx { flex: 1 1 auto; min-width: 0; font-size: 15px; }
+.hoy-ok-tx small { font-size: 15px; }
+.hoy-ok-e { flex: none; font-size: 13px; font-weight: 600; }
+.hoy-acc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hoy-acc-i { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 12px 14px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-1); color: var(--text); text-decoration: none; }
+.hoy-acc-i > svg { flex: none; color: var(--text-2); }
+.hoy-acc-i span { display: flex; flex-direction: column; min-width: 0; }
+.hoy-acc-i b { font-size: 15px; }
+.hoy-acc-i small { font-size: 13px; color: var(--text-2); }
+.hoy-a .hoy-lista { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .hoy-ahora:active { transform: none; } }
+.hoy-acc > :only-child { grid-column: 1 / -1; }
+.hoy-a .hoy-lista .bg { border-color: transparent; box-shadow: var(--shadow-1); border-radius: 14px; }

@@ -1,9 +1,10 @@
-// Encargado · Hoy (inicio): el turno del local, Apertura → Servicio → Cierre, como la guía SOP. Arriba la línea del turno
-// (hecho / ahora / pendiente), después una caja por momento con encabezado dorado, contador n / n y checklist con tilde,
-// y abajo un botón grande con la primera tarea pendiente del momento actual. Armado con lo que ya hay cargado:
+// Encargado · Hoy (inicio), opción A "Lo que sigue arriba" (2026-12-09): arriba "Hola, <nombre>" con "n de N" y barra de
+// avance; una tarjeta roja "Ahora" con la primera tarea del momento actual del turno (Apertura → Servicio → Cierre) y su
+// botón Empezar; debajo "Después" con lo que falta, en orden del turno y con su momento a la izquierda; lo hecho en verde
+// con la hora; y al final los accesos a Elaborados y Mensajes. Armado con lo que ya hay cargado:
 //   Apertura: abrir (contar lo que hay). Servicio: pedir (lunes a miércoles; el viernes solo Florida), marcar lo que llegó
-//   (#/llego, si hay un pedido en camino que llega hoy o pedidos de días anteriores sin marcar); si nada toca, "Nada pendiente" y cuenta como hecha.
-//   Elaborados y Notas van como accesos dentro de Servicio (no se tildan). Cierre: cerrar el día (después de las 18 h).
+//   (#/llego, si hay un pedido en camino que llega hoy o pedidos de días anteriores sin marcar). Cierre: cerrar el día
+//   (después de las 18 h; antes queda en "Después" sin enlace).
 // Cada tarea lleva a su pantalla, con "‹ Hoy" para volver.
 // Locales que elaboran: Abrir → #/apertura y Cerrar → #/cierre (contar guiado, hoja.js); Pedir → #/pedir.
 // Shopping (no elabora): Abrir / Cerrar depósito por sector (#/hoja, la hoja por sector de siempre) y Retiros.
@@ -11,7 +12,7 @@
 import { mount, h, lsGet, lsSet, jornadaISO, hoyISO, sumarDias, fechaLarga, esFlorida, esCarta, elabora, entregaHoy, debioLlegar } from './util.js';
 import { claveLlego, ESPERA } from './llego.js';
 import { swr, cargarCatalogo, cargarLocales, cargarProveedoresBasico, misOrdenes, hojaDelDia, sinHojaSQL, mensajeError } from './api.js';
-import { esqueleto, banner, botonGrande, desdeHoy, lineaTurno, cajaTurno } from './ui.js';
+import { esqueleto, banner, botonGrande, desdeHoy, barraProgreso, icon } from './ui.js';
 import { sectoresDe, TODO_EL_LOCAL, PROVEEDOR } from './hoja.js';
 
 const hora = (iso) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -124,42 +125,65 @@ export async function render(root, ctx) {
   const MOMENTOS = [['apertura', 'Apertura'], ['servicio', 'Servicio'], ['cierre', 'Cierre']];
   const de3 = MOMENTOS.map(([id, titulo]) => {
     const pend = pendientes.filter(t => t.momento === id);
-    const hech = hechas.filter(x => x.momento === id);
     const espera = id === 'cierre' && cierrePendiente ? [cierrePendiente] : [];
-    return { id, titulo, pend, hech, espera, hecho: !pend.length && !espera.length };
+    return { id, titulo, pend, hecho: !pend.length && !espera.length };
   });
   // Ahora: a la noche, si ya se abrió, el cierre; si no, el primer momento con algo pendiente.
   const ap = de3[0], ci = de3[2];
-  const ahoraId = !ci.hecho && ci.pend.length && ap.hecho ? 'cierre' : (de3.find(m => m.pend.length) || de3.find(m => !m.hecho) || {}).id;
-  for (const m of de3) m.estado = m.hecho ? 'hecho' : m.id === ahoraId ? 'ahora' : 'pendiente';
+  const ahoraId = !ci.hecho && ci.pend.length && ap.hecho ? 'cierre' : (de3.find(m => m.pend.length) || {}).id;
   const actual = de3.find(m => m.id === ahoraId);
   const principal = actual && actual.pend[0];
+  const ETQ = Object.fromEntries(MOMENTOS);
   const accesos = [];
-  if (!shopping) accesos.push(['elaborados', 'Elaborados', 'Lo que se hizo en la cocina']);
-  accesos.push(['mensajes', 'Mensajes', 'Chat con gerencia']);
-  const cajas = de3.map(m => {
-    const items = [
-      ...m.hech.map(x => ({ titulo: x.texto, sub: x.sub, hecho: true, attrs: { 'data-hecho': x.texto } })),
-      ...m.pend.map(t => ({ titulo: t.texto, sub: t.sub, href: t.href, onClick: t.onClick, attrs: { 'data-tarea': t.clave } })),
-      ...m.espera.map(t => ({ titulo: t.texto, sub: t.sub, attrs: { 'data-espera': 'cerrar' } }))
-    ];
-    const caja = cajaTurno({ id: m.id, titulo: m.titulo, items, estado: m.estado });
-    if (m.id === 'servicio') caja.append(h('nav', { class: 'ct-accesos', 'aria-label': 'Durante el servicio' }, accesos.map(([id, t, sub]) =>
-      h('a', { class: 'ct-acc', href: '#/' + id, 'data-acceso': id, on: { click: ir(id) } }, h('span', { text: t }), h('small', { text: sub })))));
-    return caja;
-  });
+  if (!shopping) accesos.push(['elaborados', 'Elaborados', 'Lo que hizo la cocina', 'cocina']);
+  accesos.push(['mensajes', 'Mensajes', 'Chat con gerencia', 'whatsapp']);
+
+  // Opción A "Lo que sigue arriba": la tarea de ahora en una tarjeta roja, después lo que falta en orden del turno
+  // (con su momento a la izquierda), lo hecho en verde y abajo los accesos.
+  const total = hechas.length + pendientes.length + (cierrePendiente ? 1 : 0);
+  const avance = barraProgreso(total ? hechas.length / total : 1, 'Avance del día');
+  const tarjetaAhora = principal
+    ? h('a', { class: 'hoy-ahora is-main', href: principal.href, 'data-principal': principal.clave, 'data-tarea': principal.clave, 'data-momento': principal.momento, on: { click: principal.onClick } },
+      h('small', { class: 'hoy-ahora-k', text: 'Ahora' }),
+      h('b', { class: 'hoy-ahora-t', text: principal.texto }),
+      principal.sub ? h('span', { class: 'hoy-ahora-s', text: principal.sub }) : null,
+      h('span', { class: 'hoy-ahora-b', 'aria-hidden': 'true' }, 'Empezar', icon('flecha', 18)))
+    : null;
+  const resto = [...pendientes.filter(t => t !== principal), ...(cierrePendiente ? [cierrePendiente] : [])];
+  const calma = !principal && resto.length
+    ? h('div', { class: 'hoy-ahora is-calma' }, h('small', { class: 'hoy-ahora-k', text: 'Ahora' }), h('b', { class: 'hoy-ahora-t', text: 'Nada pendiente' }), h('span', { class: 'hoy-ahora-s', text: 'Lo que sigue está abajo.' }))
+    : null;
+  const fila = (t) => {
+    const tag = t.href ? 'a' : 'div';
+    const attrs = t.espera ? { 'data-espera': 'cerrar' } : { 'data-tarea': t.clave };
+    return h('li', null, h(tag, { class: 'hoy-f' + (t.href ? '' : ' is-espera'), href: t.href || null, ...attrs, on: t.onClick ? { click: t.onClick } : undefined },
+      h('span', { class: 'hoy-f-k', text: ETQ[t.momento] }),
+      h('span', { class: 'hoy-f-tx' }, h('b', { text: t.texto }), t.sub ? h('small', { text: t.sub }) : null),
+      t.href ? icon('flecha', 18) : null));
+  };
+  const despues = resto.length ? h('section', { class: 'hoy-sig' }, h('h2', { class: 'lg-t', text: 'Después' }), h('ul', { class: 'hoy-l' }, resto.map(fila))) : null;
+  const listas = hechas.length ? h('ul', { class: 'hoy-hecho' }, hechas.map(x => h('li', { class: 'hoy-ok' },
+    h('i', { class: 'hoy-ok-i', 'aria-hidden': 'true' }, icon('check', 16)),
+    h('span', { class: 'hoy-ok-tx', 'data-hecho': x.texto }, h('b', { text: x.texto }), x.sub ? ' ' : null, x.sub ? h('small', { text: '· ' + x.sub }) : null),
+    h('span', { class: 'hoy-ok-e', text: 'Hecho' })))) : null;
+  const accs = h('nav', { class: 'hoy-acc', 'aria-label': 'Accesos' }, accesos.map(([id, t, sub, ic]) =>
+    h('a', { class: 'hoy-acc-i', href: '#/' + id, 'data-acceso': id, on: { click: ir(id) } }, icon(ic, 20), h('span', null, h('b', { text: t }), h('small', { text: sub })))));
   // Shopping: Retiros a mano siempre (qué sale del depósito y a dónde va).
   const retiro = shopping ? botonGrande({ titulo: 'Anotar un retiro', sub: 'Qué sale del depósito y a dónde va', href: '#/retiros', onClick: ir('retiros'), attrs: { 'data-tarea': 'retiros' } }) : null;
   const nEspera = ordenes.filter(o => ESPERA.includes(o.estado)).length;
   const accLlego = shopping && nEspera ? botonGrande({ titulo: 'Marcar lo que llegó', sub: `${nEspera} ${nEspera === 1 ? 'pedido en camino' : 'pedidos en camino'}`, href: '#/llego', onClick: ir('llego'), attrs: { 'data-acceso': 'llego' } }) : null;
-  const todoListo = de3.every(m => m.hecho);
+  const todoListo = !pendientes.length && !cierrePendiente;
   mount(root,
-    cabeza(arriba, nombre),
-    error ? banner(error, 'warn') : null,
-    sinSQL ? banner('Falta activar la hoja por sector en el servidor.', 'warn') : null,
-    lineaTurno(de3.map(m => ({ id: m.id, titulo: m.titulo, estado: m.estado }))),
-    todoListo ? h('div', { class: 'hoy-vacio empty' }, h('b', { class: 'empty-t', text: 'Todo listo por hoy' }), h('span', { text: 'Cuando haya algo para hacer, aparece acá.' })) : null,
-    h('div', { class: 'hoy-turno' }, cajas),
-    retiro || accLlego ? h('div', { class: 'bg-lista hoy-lista' }, retiro, accLlego) : null,
-    principal ? h('div', { class: 'hoy-principal' }, botonGrande({ titulo: principal.texto, sub: principal.sub, principal: true, href: principal.href, onClick: principal.onClick, attrs: { 'data-principal': principal.clave } })) : null);
+    h('div', { class: 'hoy-a' },
+      h('header', { class: 'vista-head hoy-top' }, h('small', { text: arriba }),
+        h('div', { class: 'hoy-top-f' }, h('h1', { class: 'titulo', text: nombre ? `Hola, ${nombre}` : 'Hoy' }), total ? h('span', { class: 'hoy-cuenta num', text: `${hechas.length} de ${total}` }) : null),
+        total ? avance.el : null),
+      error ? banner(error, 'warn') : null,
+      sinSQL ? banner('Falta activar la hoja por sector en el servidor.', 'warn') : null,
+      todoListo ? h('div', { class: 'hoy-vacio empty' }, h('b', { class: 'empty-t', text: 'Todo listo por hoy' }), h('span', { text: 'Cuando haya algo para hacer, aparece acá.' })) : null,
+      tarjetaAhora || calma,
+      despues,
+      listas,
+      retiro || accLlego ? h('div', { class: 'bg-lista hoy-lista' }, retiro, accLlego) : null,
+      accs));
 }

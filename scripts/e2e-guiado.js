@@ -72,7 +72,7 @@ const UMO = ['coca', 'cerveza', 'limon', 'servilleta', 'chorizo', 'molleja', 'mo
     ok(tabs.join(' · ').toLowerCase() === 'hoy · pedidos · más', `${n}: barra exacta "Hoy · Pedidos · Más" · ${tabs.join(' · ')}`);
     const primero = p.locator('[data-principal]');
     ok(await primero.getAttribute('data-principal') === 'abrir' && /is-main/.test(await primero.getAttribute('class')) && await primero.getAttribute('href') === '#/apertura', `${n}: el botón grande es Abrir el local, en dorado, y lleva a #/apertura`);
-    ok(await p.locator('.ct[data-momento="apertura"] [data-tarea="abrir"]').count() === 1 && await p.locator('.lt-m.is-ahora').getAttribute('data-momento') === 'apertura', `${n}: a la mañana el momento actual es la Apertura`);
+    ok(await p.locator('.hoy-ahora[data-momento="apertura"][data-tarea="abrir"]').count() === 1, `${n}: a la mañana el momento actual es la Apertura`);
     ok(await p.locator('.hoy-avance, .av-anillo').count() === 0, `${n}: sin anillo de avance`);
     ok(await sinPlata(p), `${n}: Hoy sin plata, precio, mínimo ni par`);
     if (ancho === 390) ok(await sinDesborde(p), `${n}: Hoy sin desborde`);
@@ -134,7 +134,7 @@ const UMO = ['coca', 'cerveza', 'limon', 'servilleta', 'chorizo', 'molleja', 'mo
     db.opc.ahora = NOCHE;
     const k = await abrir(ancho, db, NOCHE, '#/hoy');
     await k.p.waitForSelector('[data-tarea="cerrar"]');
-    ok(await k.p.locator('[data-principal]').getAttribute('data-principal') === 'cerrar' && await k.p.locator('.lt-m.is-ahora').getAttribute('data-momento') === 'cierre', `${n}: a la noche el botón grande es Cerrar el día (momento Cierre)`);
+    ok(await k.p.locator('[data-principal]').getAttribute('data-principal') === 'cerrar' && await k.p.locator('.hoy-ahora').getAttribute('data-momento') === 'cierre', `${n}: a la noche el botón grande es Cerrar el día (momento Cierre)`);
     await k.p.screenshot({ path: path.join(OUT, `guiado-hoy-noche-${n}.png`) });
     await k.p.locator('[data-principal="cerrar"]').click();
     await k.p.waitForSelector('.gd[data-modo="cierre"]');
