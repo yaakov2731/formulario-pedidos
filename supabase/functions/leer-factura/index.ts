@@ -1,5 +1,5 @@
 // Edge Function "leer-factura": recibe la foto (o fotos) o el PDF de una factura de proveedor y devuelve sus datos
-// y renglones en JSON, leídos con Claude. Solo gerencia. El cruce con el catálogo lo hace la app (stock/js/factura-match.js).
+// y renglones en JSON, leídos con Claude. Gerencia y administración (contadora). El cruce con el catálogo lo hace la app (stock/js/factura-match.js).
 // Con { modo: "comprobante" } lee un comprobante de pago (foto o PDF escaneado) para Pagos → Cargar pago (gerencia y contadora).
 //
 // Secretos (Supabase → Edge Functions → Secrets):
@@ -91,15 +91,16 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return responder({ error: "Método no permitido" }, 405);
 
-  // Solo gerencia: se consulta el rol con la sesión de quien llama (las políticas RLS de la base deciden).
+  // Gerencia o contadora: se consulta el rol con la sesión de quien llama (las políticas RLS de la base deciden).
   const auth = req.headers.get("Authorization") || "";
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
   let pedido: { archivos?: { data: string; tipo: string }[]; modo?: string } = {};
   try { pedido = await req.json(); } catch (_e) { return responder({ error: "Pedido inválido." }, 400); }
   const comprobante = pedido.modo === "comprobante";
   const { data: rol, error: errRol } = await sb.rpc("mi_rol");
-  const permitidos = comprobante ? ["gerencia", "contadora"] : ["gerencia"];
-  if (errRol || !permitidos.includes(rol)) return responder({ error: comprobante ? "Solo gerencia y administración pueden leer comprobantes." : "Solo gerencia puede leer facturas." }, 403);
+  // Administración (contadora) también lee facturas: carga las de los proveedores en Pagos → Facturas.
+  const permitidos = ["gerencia", "contadora"];
+  if (errRol || !permitidos.includes(rol)) return responder({ error: comprobante ? "Solo gerencia y administración pueden leer comprobantes." : "Solo gerencia y administración pueden leer facturas." }, 403);
 
   // Tolera el nombre cargado con espacios o en minúsculas en Supabase → Secrets.
   const entorno = Deno.env.toObject();

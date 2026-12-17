@@ -9,7 +9,7 @@ import { textoDePdf } from './pdf-texto.js';
 import { leerComprobante } from './comprobante.js';
 import { abrirAviso } from './aviso.js';
 import { achicarFoto, aBase64, PDF_MAX } from './fotos.js';
-import { soloDigitos, proveedorPorCuit, sugerirProveedores, imputarAutomatico, validarImputacion, redondear, rutaPago, fechaDMA } from './pagos-util.js';
+import { soloDigitos, proveedorPorCuit, sugerirProveedores, imputarAutomatico, validarImputacion, redondear, rutaPago, fechaDMA, traspaso } from './pagos-util.js';
 
 export async function render(root, ctx) {
   const cab = h('header', { class: 'vista-head' }, h('h1', { class: 'titulo', text: 'Cargar pago' }), h('p', { class: 'sub', text: 'Subí el comprobante de la transferencia' }));
@@ -169,6 +169,10 @@ export async function render(root, ctx) {
     const datos = leido || {};
     const pocos = !datos.monto || !datos.numero_operacion;
     zonaLectura.replaceChildren(!leido ? banner(`No pude leer el comprobante${errIA ? ` (${errIA})` : ''}: completá los datos a mano.`, 'warn') : pocos ? banner('Leí solo una parte del comprobante: revisá los datos marcados en blanco.', 'warn') : banner('Comprobante leído. Revisá los datos antes de guardar.', 'ok'));
+    // Subieron una factura en vez del comprobante de la transferencia: se ofrece cargarla en Facturas con el mismo archivo.
+    if (!leido) zonaLectura.append(h('a', { class: 'btn btn-primary btn-block', href: '#/facturas', 'data-es-factura': '', on: { click: () => {
+      traspaso.archivo = a; try { sessionStorage.setItem('stock:fac-nueva', '1'); } catch (_e) { /* nada */ }
+    } } }, icon('mas', 18), h('span', { text: '¿Es una factura? Cargala en Facturas' })));
     f.monto.value = datos.monto ? String(datos.monto).replace('.', ',') : '';
     f.fecha.value = datos.fecha || hoyISO();
     f.op.value = datos.numero_operacion || '';

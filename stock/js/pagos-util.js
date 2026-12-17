@@ -103,6 +103,8 @@ export const rutaFactura = (proveedorId, nombre) => `facturas/${proveedorId}/${D
 export const fechaDMA = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
 
 // ===== Tipo de comprobante y gasto en compras =====
+// Archivo que Cargar pago le pasa a Facturas → Nueva factura cuando lo que subieron era una factura y no un comprobante de pago.
+export const traspaso = { archivo: null };
 export const TIPOS_COMPROBANTE = ['Factura A', 'Factura B', 'Factura C', 'Recibo X', 'Otro'];
 // Lo que leyó la IA ("FACTURA A", "X", "Remito X", "Documento no válido como factura"…) → uno de TIPOS_COMPROBANTE, o '' si no dice.
 export function tipoComprobante(texto) {
