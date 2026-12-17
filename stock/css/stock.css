@@ -1104,11 +1104,13 @@ select.input option { background: var(--surface); color: var(--text); }
 .msj-pop-luego { align-self: center; border: 0; background: none; color: var(--text-3); text-decoration: underline; font: inherit; font-size: 14px; padding: 6px; }
 
 /* Punto de "hay mensajes sin leer" en Más (barra de abajo y lateral) y en la fila Mensajes. */
-:root[data-msj-nuevos] [data-nav="mas"] { position: relative; }
+/* Punto de mensajes nuevos: en Más (encargado) y en Locales (gerencia, #/red). */
+:root[data-msj-nuevos] [data-nav="mas"], :root[data-msj-nuevos] [data-nav="red"] { position: relative; }
 :root[data-msj-nuevos] .tab[data-nav="mas"]::after, :root[data-msj-nuevos] .side-link[data-nav="mas"]::after,
+:root[data-msj-nuevos] .tab[data-nav="red"]::after, :root[data-msj-nuevos] .side-link[data-nav="red"]::after,
 :root[data-msj-nuevos] .mas-link[data-nav="mensajes"] .lg-n::after { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--done); box-shadow: 0 0 0 2px var(--surface); }
-:root[data-msj-nuevos] .tab[data-nav="mas"]::after { position: absolute; top: 6px; left: calc(50% + 8px); }
-:root[data-msj-nuevos] .side-link[data-nav="mas"]::after, :root[data-msj-nuevos] .mas-link[data-nav="mensajes"] .lg-n::after { margin-left: 8px; vertical-align: middle; }
+:root[data-msj-nuevos] .tab[data-nav="mas"]::after, :root[data-msj-nuevos] .tab[data-nav="red"]::after { position: absolute; top: 6px; left: calc(50% + 8px); }
+:root[data-msj-nuevos] .side-link[data-nav="mas"]::after, :root[data-msj-nuevos] .side-link[data-nav="red"]::after, :root[data-msj-nuevos] .mas-link[data-nav="mensajes"] .lg-n::after { margin-left: 8px; vertical-align: middle; }
 @media (min-width: 820px) {
   .msj-top { margin: -36px -32px 0; padding: 12px 32px; }
   .msj-compose { margin: 0 -32px -120px; padding: 10px 32px 24px; bottom: 0; }
@@ -2691,3 +2693,114 @@ body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; 
 /* Hoy (opción A) dentro del tema del encargado: botón de la tarjeta "Ahora" en grafito para que se lea sobre el amarillo. */
 :root[data-rol="encargado"] .hoy-ahora-b { background: #1D2125; color: #F4CE3A; }
 :root[data-rol="encargado"] .hoy-ahora { box-shadow: 0 2px 0 #C9A824; }
+
+/* ---- B · Gerencia: centro de control (Hoy, g-centro.js) y barra lateral oscura (dic 2026) ---- */
+/* Barra lateral grafito #16181D desde 820 px; la sección activa en azul con texto blanco; contador de Hoy. */
+@media (min-width: 820px) {
+  :root[data-rol="gerencia"] .app:not(.no-nav) .sidebar { background: #16181D; border-right: 0; color: #FFFFFF; }
+  :root[data-rol="gerencia"] .side-brand { border-bottom-color: #2A2D34; }
+  :root[data-rol="gerencia"] .side-brand b { color: #FFFFFF; }
+  :root[data-rol="gerencia"] .side-brand small { color: #A9ADB8; }
+  :root[data-rol="gerencia"] .side-link { color: #D6D8DE; }
+  :root[data-rol="gerencia"] .side-link svg { color: #A9ADB8; }
+  :root[data-rol="gerencia"] .side-link:hover { background: #23262D; }
+  :root[data-rol="gerencia"] .side-link.is-active, :root[data-rol="gerencia"] .side-link.is-active svg { background: #24408E; color: #FFFFFF; }
+  :root[data-rol="gerencia"] .side-out { color: #A9ADB8; }
+  :root[data-rol="gerencia"] :focus-visible { outline-color: #8FA8EC; }
+  :root[data-rol="gerencia"] .main :focus-visible { outline-color: var(--accent); }
+}
+.nav-n { font-style: normal; margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center;
+  background: #FFFFFF; color: #24408E; font: 700 12px/1 var(--font-num); }
+.nav-n:empty { display: none; }
+.side-link:not(.is-active) .nav-n { background: #24408E; color: #FFFFFF; }
+
+/* Stock (gerencia): accesos a lo demás de la pestaña. */
+.hay-ir { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: -6px 0 12px; }
+
+/* Hoy de gerencia. */
+.cc-head { margin-bottom: 14px; }
+.cc-fecha { margin: 0; color: var(--text-2); font-size: 14px; }
+.cc-titulo { margin-top: 2px; }
+.cc-franja { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 20px; padding: 12px 16px; border-radius: 10px;
+  background: #A35E00; color: #FFFFFF; font-size: 15px; line-height: 1.35; }
+.cc-franja svg { flex: none; }
+.cc-franja-t { font-weight: 700; }
+.cc-franja-s { margin-left: auto; }
+.cc-franja.is-cerrado { background: #3B3E45; }
+@media (max-width: 599px) { .cc-franja-s { margin-left: 0; flex-basis: 100%; } }
+.cc-sec { margin: 0 0 24px; min-width: 0; }
+.cc-sec h2 { margin: 0; font: 700 18px/1.25 var(--font-display); letter-spacing: -0.01em; }
+.cc-sec-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; margin-bottom: 8px; }
+.cc-sec-s { color: var(--text-2); font-size: 13px; }
+.cc-dec > h2 { margin-bottom: 8px; }
+/* Tabla de locales: scroll horizontal propio en el celular (la página no se corre). */
+.cc-mx-w { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-1); }
+.cc-mx { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 0; }
+.cc-mx th, .cc-mx td { padding: 10px 14px; border-bottom: 1px solid #E6E3DC; text-align: left; font-size: 14px; white-space: nowrap; }
+.cc-mx thead th { background: #F7F6F2; color: #55585F; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.cc-mx tbody th { font-weight: 600; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.cc-mx tbody tr:last-child th, .cc-mx tbody tr:last-child td { border-bottom: 0; }
+.cc-c.is-ok { color: #1F6B3A; font-weight: 500; }
+.cc-c.is-gris, .cc-c.is-cargando { color: #5A5D66; }
+.cc-c.is-rojo { color: #B3261E; font-weight: 600; }
+.cc-c.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.cc-chip, .cc-alerta { background: #F6E7CF; color: #6E4100; font-weight: 600; }
+.cc-chip { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 13px; }
+/* Para decidir: lista a la izquierda y detalle a la derecha (PC); en el celular, el detalle abajo del ítem tocado. */
+.cc-dec-grid { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cc-dec-grid.is-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px; align-items: start; }
+.cc-cola { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cc-qi { display: flex; flex-direction: column; gap: 4px; width: 100%; min-height: 44px; padding: 12px 14px; border: 2px solid transparent; border-radius: 12px;
+  background: #F7F6F2; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.cc-qi:hover { border-color: #24408E; }
+.cc-qi.is-on { background: #FFFFFF; border-color: #24408E; box-shadow: var(--shadow-1); }
+.cc-qi-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; color: #55585F; text-transform: uppercase; letter-spacing: 0.04em; }
+.cc-qi-edad { text-transform: none; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
+.cc-qi-t { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.cc-qi-s { font-size: 13px; color: #55585F; overflow-wrap: anywhere; }
+.cc-qi-a { font-size: 13px; color: #6E4100; font-weight: 600; }
+.cc-panel { min-width: 0; padding: 20px 22px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-1); }
+.cc-dec-grid.is-dos .cc-panel { position: sticky; top: 16px; }
+.cc-dec-grid:not(.is-dos) .cc-panel { padding: 16px; margin: -2px 0 4px; border: 2px solid #24408E; }
+.cc-panel:focus { outline: none; }
+.cc-panel-tipo { margin: 0; color: #24408E; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.cc-panel-t { margin: 4px 0; font: 700 22px/1.2 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.cc-panel-s, .cc-panel-p { margin: 0 0 12px; color: #55585F; font-size: 14px; }
+.cc-alerta { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+.cc-dt-w { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.cc-dt { width: 100%; border-collapse: separate; border-spacing: 0; }
+.cc-dt th, .cc-dt td { padding: 8px 6px; border-bottom: 1px solid #EEECE6; text-align: left; font-size: 14px; vertical-align: middle; }
+.cc-dt thead th { color: #55585F; font-size: 12px; font-weight: 600; }
+.cc-dt .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cc-dt tbody th { font-weight: 500; overflow-wrap: anywhere; }
+.cc-dt tbody th > span { display: block; }
+.cc-dt-g th { padding-top: 14px; color: #24408E; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.cc-dt-g.is-sin th { color: #6E4100; }
+.cc-dt tfoot th, .cc-dt tfoot td { border-bottom: 0; font-weight: 700; padding-top: 12px; }
+.cc-dt-cant .stepper { min-width: 0; }
+.cc-flag { color: #6E4100; font-size: 12px; font-weight: 600; }
+.cc-flag:empty { display: none; }
+.cc-rojo { color: #B3261E; font-weight: 600; }
+.cc-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 4px; font-size: 14px; }
+.cc-dl dt { color: #55585F; }
+.cc-dl dd { margin: 0; }
+.cc-debe { font-weight: 700; }
+.cc-acc { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.cc-acc .btn { min-height: 48px; }
+.cc-vacio { padding: 32px 10px; text-align: center; }
+.cc-vacio-t { margin: 0; font: 700 22px/1.2 var(--font-display); }
+.cc-vacio-s { margin: 6px 0 0; color: #55585F; }
+@media (max-width: 599px) {
+  .cc-panel-t { font-size: 19px; }
+  .cc-acc .btn { flex: 1 1 100%; }
+  .cc-dt th, .cc-dt td { padding: 8px 4px; font-size: 13px; }
+  .cc-dt .cc-dt-precio { display: none; }
+}
+.cc-qi { scroll-margin-top: 72px; }
+
+/* Botones: el rojo tomate de la pantalla de entrada en todos los botones principales, en todos los roles (pedido del dueño 16/12) */
+:root { --boton: #D3361F; --boton-ink: #FFFFFF; }
+:root .btn-primary, :root .pill, :root .btn-fijo, :root .hoy-principal .bg, :root .hoy-ahora-b,
+:root[data-rol] .btn-primary, :root[data-rol] .pill, :root[data-rol] .btn-fijo, :root[data-rol] .hoy-principal .bg, :root[data-rol] .hoy-ahora-b {
+  background: var(--boton); color: var(--boton-ink); }
+:root .btn-primary:disabled, :root .btn-fijo:disabled, :root[data-rol] .btn-primary:disabled, :root[data-rol] .btn-fijo:disabled { background: var(--fill-2); color: var(--text-2); }

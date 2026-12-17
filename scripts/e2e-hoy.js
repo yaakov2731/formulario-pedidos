@@ -251,7 +251,8 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
     const { c, p } = await abrir(ancho, U_GER, dbGer, MIER, '#/tablero');
     await p.waitForSelector('.gh-sem'); await p.waitForSelector('.gh-cargando', { state: 'detached' });
     if (ancho === 390) {
-      ok(await p.locator('h1').first().innerText() === 'Tablero', 'gerencia: el tablero sigue en #/tablero (Más → Tablero)');
+      ok(await p.locator('h1').first().innerText() === 'Tablero', 'gerencia: el tablero sigue en #/tablero (dentro de Hoy)');
+      ok(await p.locator('.tab[aria-current="page"]').getAttribute('data-nav') === 'hoy', 'gerencia: en el Tablero queda marcada la pestaña Hoy');
       ok((await p.locator('.gh-sem').innerText()).replace(/\s+/g, ' ').toLowerCase() === 'Ventas $ 4,12 M Compras $ 1,89 M Margen 68 %'.toLowerCase(), 'gerencia: una línea con ventas, compras y margen de la semana');
       ok((await texto(p, '[data-grupo="aprobar"]')).join(' / ') === 'Barcena Shopping · Umo Grill 3 ítems / Distribuidora Florida Umo Grill 1 ítem', 'gerencia: para aprobar por proveedor · ' + (await texto(p, '[data-grupo="aprobar"]')).join(' / '));
       ok((await texto(p, '[data-grupo="entregas"]')).join(' / ') === 'Barcena Umo Grill 2 ítems', 'gerencia: entregas de hoy (Barcena entrega los miércoles)');
@@ -260,23 +261,25 @@ const texto = async (p, sel) => (await p.locator(sel).allInnerTexts()).map(x => 
       ok((await texto(p, '[data-grupo="diferencias"]')).join(' / ') === 'Umo Grill Ayer · 1 producto −$ 24.000', 'gerencia: diferencias del día en $ · ' + (await texto(p, '[data-grupo="diferencias"]')).join(' / '));
       ok((await texto(p, '[data-grupo="locales"]')).join(' / ') === 'Shopping Sin cierre ayer / Trento Café Sin cierre ayer · Sin pedido esta semana', 'gerencia: locales sin cierre o sin pedido · ' + (await texto(p, '[data-grupo="locales"]')).join(' / '));
       ok(await p.locator('.tb-card, .kpi').count() === 0 && !/estimad/i.test(await p.locator('#view').innerText()), 'gerencia: sin tarjetas grandes ni "margen estimado"');
-      ok((await texto(p, '.tabbar .tab')).join('|') === 'Inicio|Stock|Compras|Costos|Más', 'gerencia: barra Inicio · Stock · Compras · Costos · Más');
+      ok((await texto(p, '.tabbar .tab')).join('|') === 'Hoy|Compras|Stock|Plata|Locales', 'gerencia: barra Hoy · Compras · Stock · Plata · Locales');
       ok(await sinDesborde(p), 'gerencia 390: sin desbordes ni texto cortado');
       await shot(p, 'hoy-gerencia-datos-390');
       await p.locator('#scroller').evaluate(el => el.scrollTo(0, el.scrollHeight));
       await shot(p, 'hoy-gerencia-datos-390-abajo');
       await p.locator('#scroller').evaluate(el => el.scrollTo(0, 0));
-      // Más
-      await p.locator('.tab[data-nav="mas"]').click(); await p.waitForSelector('.mas-link');
-      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Problemas|Locales|Tablero|Comprar por cierres|Stock y control|Números|Recetas|Pagos|Catálogo|Mensajes|Ajustes', 'gerencia: Más con Problemas, Locales, Tablero, Comprar por cierres, Stock y control, Números, Recetas, Pagos, Catálogo, Mensajes y Ajustes · ' + (await texto(p, '.mas-link .lg-n')).join('|'));
-      ok(await sinDesborde(p), 'Más 390: sin desbordes');
+      // Locales (el Más de gerencia pasó a ser la pestaña Locales: #/mas lleva a #/red)
+      await p.locator('.tab[data-nav="red"]').click(); await p.waitForSelector('.mas-link');
+      ok((await texto(p, '.mas-link .lg-n')).join('|') === 'Semáforo|Mensajes|Datos de los locales|Ajustes', 'gerencia: Locales con Semáforo, Mensajes, Datos de los locales y Ajustes · ' + (await texto(p, '.mas-link .lg-n')).join('|'));
+      ok(await sinDesborde(p), 'Locales 390: sin desbordes');
       await shot(p, 'mas-gerencia-390');
-      await p.goto(BASE + '#/hoy'); await p.waitForFunction(() => location.hash === '#/inicio');
-      ok(true, 'gerencia: la ruta vieja #/hoy lleva al Inicio');
+      await p.goto(BASE + '#/mas'); await p.waitForFunction(() => location.hash === '#/red');
+      ok(true, 'gerencia: la ruta vieja #/mas lleva a Locales');
+      await p.goto(BASE + '#/hoy'); await p.waitForSelector('.cc-head');
+      ok(await p.evaluate(() => location.hash) === '#/hoy', 'gerencia: #/hoy es el centro de control (ya no lleva al Inicio)');
     } else {
       ok(await sinDesborde(p), 'gerencia 1366: sin desbordes');
       await shot(p, 'hoy-gerencia-datos-1366');
-      await p.locator('.sidebar a[data-nav="mas"]').click(); await p.waitForSelector('.mas-link');
+      await p.locator('.sidebar a[data-nav="red"]').click(); await p.waitForSelector('.mas-link');
       await shot(p, 'mas-gerencia-1366');
     }
     await c.close();

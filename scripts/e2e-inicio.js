@@ -82,13 +82,14 @@ function datos() {
   for (const ancho of [390, 1300]) {
     const n = ancho === 390 ? 'celular' : 'pc';
     const db = datos();
-    const { c, p } = await abrir(ancho, db, '#/hoy');
-    // ===== Inicio =====
+    const { c, p } = await abrir(ancho, db, '#/inicio');
+    // ===== Inicio (sigue en #/inicio, dentro de Hoy; #/hoy es el centro de control desde dic 2026) =====
     await listo(p);
-    ok(await p.evaluate(() => location.hash) === '#/inicio', `${n}: #/hoy de gerencia lleva al Inicio`);
-    const tabs = ancho === 390 ? await p.locator('.tabbar .tab span').allInnerTexts() : await p.locator('.side-nav .side-link:not(.side-out) span').allInnerTexts();
-    ok(tabs.join(' · ') === 'Inicio · Stock · Compras · Costos · Más', `${n}: barra "Inicio · Stock · Compras · Costos · Más" · ${tabs.join(' · ')}`);
-    ok(await p.locator((ancho === 390 ? '.tabbar .tab' : '.side-nav .side-link:not(.side-out)') + ' svg').count() === 5, `${n}: ícono en Inicio, Stock, Compras, Costos y Más`);
+    ok(await p.evaluate(() => location.hash) === '#/inicio', `${n}: #/inicio sigue abriendo el Inicio`);
+    const tabs = ancho === 390 ? await p.locator('.tabbar .tab span').allInnerTexts() : await p.locator('.side-nav .side-link:not(.side-out) > span').allInnerTexts();
+    ok(tabs.join(' · ') === 'Hoy · Compras · Stock · Plata · Locales', `${n}: barra "Hoy · Compras · Stock · Plata · Locales" · ${tabs.join(' · ')}`);
+    ok(await p.locator((ancho === 390 ? '.tabbar .tab' : '.side-nav .side-link:not(.side-out)') + ' svg').count() === 5, `${n}: ícono en las 5 pestañas`);
+    ok(await p.locator('[data-nav="hoy"][aria-current="page"]').count() >= 1, `${n}: en el Inicio queda marcada Hoy`);
     ok(await txt(p, '.titulo') === '¿Qué hacemos?', `${n}: título "¿Qué hacemos?"`);
     const card = async (m) => ({ n: await txt(p, `.tm[data-mod="${m}"] .tm-n`), t: await txt(p, `.tm[data-mod="${m}"] .tm-t`), s: await txt(p, `.tm[data-mod="${m}"] .tm-s`) });
     const st = await card('stock'), pe = await card('pedidos'), co = await card('costos'), re = await card('recetas'), pr = await card('problemas');

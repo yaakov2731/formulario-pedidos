@@ -412,7 +412,11 @@ let fallas = 0;
 const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!cond) fallas++; };
 const VIVAS_E2E = ['borrador', 'aprobada'];
 const shot = (p, n, full = false) => p.screenshot({ path: path.join(OUT, n + '.png'), fullPage: full });
-const irMas = async (pg, id) => { await pg.locator('.tab-mas').click(); await pg.locator(`.mas-link[data-nav="${id}"]`).click(); };
+// Gerencia ya no tiene Más (centro de control, dic 2026): sus pantallas se abren por su ruta, dentro de su pestaña.
+const irMas = async (pg, id) => {
+  if (!(await pg.locator('.tab-mas').count())) return pg.evaluate((r) => { location.hash = '#/' + r; }, id);
+  await pg.locator('.tab-mas').click(); await pg.locator(`.mas-link[data-nav="${id}"]`).click();
+};
 // Ir a una sección: por la barra (lateral o de abajo) si está, si no por Más (lista tipo Ajustes) o, si es una pantalla
 // dentro de una pestaña (Pedidos dentro de Compras), por su ruta.
 // Selector de local único: botón "Local ▾" que abre una hoja con los locales.
@@ -420,6 +424,7 @@ const elegirLocal = async (pg, nombre, dentro = '') => { await pg.locator((dentr
 const irSec = async (pg, id) => {
   const vis = pg.locator(`.sidebar a[data-nav="${id}"]:visible, a.tab[data-nav="${id}"]:visible`).first();
   if (await vis.count()) return vis.click();
+  if (!(await pg.locator('[data-nav="mas"]:visible').count())) return pg.evaluate((r) => { location.hash = '#/' + r; }, id);
   await pg.locator('[data-nav="mas"]:visible').first().click(); await pg.waitForSelector('.mas-link');
   const fila = pg.locator(`.mas-link[data-nav="${id}"]`);
   if (await fila.count()) return fila.click();
@@ -635,13 +640,13 @@ const irSec = async (pg, id) => {
   await g.locator('#in-email').fill('jacobo@ejemplo.com');
   await g.locator('#in-pass').fill('clave-segura');
   await g.locator('form button[type=submit]').click();
-  // Rediseño v2: gerencia abre en el Inicio (módulos de color); el tablero de siempre queda en Más → Tablero (#/tablero).
-  await g.waitForFunction(() => location.hash === '#/inicio' && /qué hacemos/i.test((document.querySelector('h1') || {}).innerText || ''), null, { timeout: 10000 });
-  ok(true, 'gerencia cae en el Inicio · ' + await g.locator('h1').first().innerText());
-  ok((await g.locator('.sidebar .side-link').allInnerTexts()).map(x => x.trim()).join('|') === 'Inicio|Stock|Compras|Costos|Más|Salir', 'gerencia: barra lateral Inicio · Stock · Compras · Costos · Más + Salir');
+  // Centro de control (dic 2026): gerencia abre en Hoy (#/hoy, g-centro.js); el tablero de siempre sigue en #/tablero, dentro de Hoy.
+  await g.waitForFunction(() => location.hash === '#/hoy' && document.querySelector('.cc-head'), null, { timeout: 10000 });
+  ok(true, 'gerencia cae en Hoy (centro de control) · ' + await g.locator('h1').first().innerText());
+  ok((await g.locator('.sidebar .side-link > span').allInnerTexts()).map(x => x.trim()).join('|') === 'Hoy|Compras|Stock|Plata|Locales|Salir', 'gerencia: barra lateral Hoy · Compras · Stock · Plata · Locales + Salir');
   await g.evaluate(() => { location.hash = '#/tablero'; });
   await g.waitForSelector('.gh-diferencias', { timeout: 10000 }).catch(async () => { console.log('DEBUG', (await g.locator('body').innerText()).slice(0, 600)); console.log(JSON.stringify(db.log.slice(-8))); throw new Error('Tablero de gerencia no cargó'); });
-  ok(await g.locator('h1').first().innerText() === 'Tablero', 'Más → Tablero: el tablero de siempre sigue en #/tablero');
+  ok(await g.locator('h1').first().innerText() === 'Tablero', 'el tablero de siempre sigue en #/tablero (dentro de Hoy)');
   // ---- Hoy ----
   const semTxt = async () => (await g.locator('.gh-sem').innerText()).replace(/\s+/g, ' ');
   ok(/Ventas \$ 2,85 M Compras \$ 1,24 M Margen Falta cargar costos/.test(await semTxt()), 'Hoy: una línea con ventas y compras de la semana; margen "Falta cargar costos" (hay productos sin costo) · ' + await semTxt());
@@ -668,15 +673,15 @@ const irSec = async (pg, id) => {
   await g.waitForFunction(() => /\$ 2,85 M/.test((document.querySelector('.gh-sem') || {}).innerText));
   await g.locator('[data-grupo="aprobar"][data-prov="' + PV.barcena + '"]').click();
   await g.waitForSelector('.ap-local', { timeout: 8000 });
-  ok(await g.locator('.side-link.is-active').innerText() === 'Compras' && await g.locator('.volver-hoy').count() === 1, 'Para aprobar lleva a Compras paso 1 (por local) con "‹ Tablero" para volver');
+  ok(await g.locator('.side-link.is-active').innerText() === 'Compras' && await g.locator('.volver-hoy').count() === 1, 'Para aprobar lleva a Compras paso 1 (por local) con "‹ Hoy" para volver');
   const pasos = async (pg) => (await pg.locator('.subnav-b').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim().replace(/ \d+$/, '')).join('|');
-  ok(await pasos(g) === '1 Aprobar|2 Enviar|3 Llega|Gasto', 'Compras: 1 Aprobar · 2 Enviar · 3 Llega · Gasto · ' + await pasos(g));
+  ok(await pasos(g) === '1 Aprobar|2 Enviar|3 Llega|Proveedores', 'Compras: 1 Aprobar · 2 Enviar · 3 Llega · Proveedores · ' + await pasos(g));
   await g.locator('.volver-hoy').click();
-  await g.waitForSelector('.gh-sem');
-  ok(await g.locator('h1').first().innerText() === 'Tablero', '"‹ Tablero" vuelve al Tablero');
-  await g.goto(BASE + '#/hoy');
+  await g.waitForSelector('.cc-head');
+  ok(await g.evaluate(() => location.hash) === '#/hoy', '"‹ Hoy" vuelve a Hoy (centro de control)');
+  await g.goto(BASE + '#/inicio');
   await g.waitForFunction(() => location.hash === '#/inicio');
-  ok(true, 'la ruta vieja #/hoy de gerencia lleva al Inicio');
+  ok(true, 'la ruta #/inicio de gerencia sigue abriendo');
   await g.goto(BASE + '#/tablero');
   await g.waitForSelector('.gh-sem');
   await g.goto(BASE + '#/pedidos');
@@ -1230,10 +1235,10 @@ const irSec = async (pg, id) => {
     'foto del comprobante: precarga operación, monto y fecha');
   await shot(g, '48b-g-pago-foto-leida-pc', true);
 
-  // Proveedores (Catálogo → Proveedores): sin el SQL 0011 la ficha avisa y guarda solo lo de siempre
+  // Proveedores (Compras → Proveedores): sin el SQL 0011 la ficha avisa y guarda solo lo de siempre
   db.sin0011 = true;
-  await g.reload(); await g.waitForSelector('.sidebar a[data-nav="mas"]'); // los proveedores quedan 2 min en memoria: recargar los vuelve a pedir
-  await irSec(g, 'catalogo');
+  await g.reload(); await g.waitForSelector('.sidebar a[data-nav="red"]'); // los proveedores quedan 2 min en memoria: recargar los vuelve a pedir
+  await irSec(g, 'pedidos');
   await g.locator('.subnav-b', { hasText: 'Proveedores' }).click();
   await g.waitForSelector('.prod-cat[data-prov="Barcena"]');
   await g.waitForTimeout(400);
@@ -1313,8 +1318,8 @@ const irSec = async (pg, id) => {
   await gm.locator('#in-email').fill('jacobo@ejemplo.com');
   await gm.locator('#in-pass').fill('clave-segura');
   await gm.locator('form button[type=submit]').click();
-  // gerencia entra al Inicio; el tablero de siempre está en #/tablero
-  await gm.waitForFunction(() => location.hash === '#/inicio', null, { timeout: 10000 });
+  // gerencia entra al centro de control (#/hoy); el tablero de siempre está en #/tablero
+  await gm.waitForFunction(() => location.hash === '#/hoy', null, { timeout: 10000 });
   await gm.evaluate(() => { location.hash = '#/tablero'; });
   await gm.waitForSelector('.gh-sem'); await gm.waitForSelector('.gh-cargando', { state: 'detached' });
   await gm.waitForTimeout(400);
@@ -1371,7 +1376,7 @@ const irSec = async (pg, id) => {
   await gd.locator('#in-email').fill('jacobo@ejemplo.com');
   await gd.locator('#in-pass').fill('clave-segura');
   await gd.locator('form button[type=submit]').click();
-  await gd.waitForFunction(() => location.hash === '#/inicio', null, { timeout: 10000 });
+  await gd.waitForFunction(() => location.hash === '#/hoy', null, { timeout: 10000 });
   await gd.evaluate(() => { location.hash = '#/tablero'; });
   await gd.waitForSelector('.gh-sem'); await gd.waitForSelector('.gh-cargando', { state: 'detached' });
   await shot(gd, '51-g-hoy-pc-oscuro', true);
@@ -1398,17 +1403,18 @@ const irSec = async (pg, id) => {
   });
   const pm = await nuevaPagina(cPM, 'pagos-m');
   await loginGer(pm);
-  await pm.waitForFunction(() => location.hash === '#/inicio', null, { timeout: 10000 });
+  await pm.waitForFunction(() => location.hash === '#/hoy', null, { timeout: 10000 });
   await pm.evaluate(() => { location.hash = '#/tablero'; });
   await pm.waitForSelector('.gh-sem'); await pm.waitForSelector('.gh-cargando', { state: 'detached' });
   const barra = await pm.locator('.tabbar').evaluate(el => ({ scroll: el.scrollWidth, ancho: el.clientWidth }));
-  ok(barra.scroll <= barra.ancho + 1 && (await pm.locator('.tab').allInnerTexts()).map(x => x.trim()).join('|') === 'Inicio|Stock|Compras|Costos|Más', `celular: la barra inferior entra sin desplazarse (Inicio · Stock · Compras · Costos · Más) (${barra.scroll} ≤ ${barra.ancho})`);
-  await pm.locator('.tab-mas').click(); await pm.waitForSelector('.mas-link');
-  ok((await pm.locator('.mas-link .lg-n').allInnerTexts()).join('|') === 'Problemas|Locales|Tablero|Comprar por cierres|Stock y control|Números|Recetas|Pagos|Catálogo|Mensajes|Ajustes' && await pm.locator('.mas-salir').count() === 1, 'celular: Más es una lista tipo Ajustes (Problemas … Mensajes, Ajustes) y Cerrar sesión');
+  ok(barra.scroll <= barra.ancho + 1 && (await pm.locator('.tab').allInnerTexts()).map(x => x.trim()).join('|') === 'Hoy|Compras|Stock|Plata|Locales', `celular: la barra inferior entra sin desplazarse (Hoy · Compras · Stock · Plata · Locales) (${barra.scroll} ≤ ${barra.ancho})`);
+  await pm.locator('.tab[data-nav="red"]').click(); await pm.waitForSelector('.mas-salir');
+  ok((await pm.locator('.mas-link .lg-n').allInnerTexts()).join('|') === 'Semáforo|Mensajes|Datos de los locales|Ajustes' && await pm.locator('.mas-salir').count() === 1, 'celular: Locales es una lista tipo Ajustes (Semáforo, Mensajes, Datos, Ajustes) y Cerrar sesión');
   await shot(pm, '50b-g-mas-m', false);
+  await pm.locator('.tab[data-nav="plata"]').click(); await pm.waitForSelector('.mas-link[data-nav="pagos"]');
   await pm.locator('.mas-link[data-nav="pagos"]').click();
   await pm.waitForSelector('.cc-fila');
-  ok(await pm.locator('.tab-mas.is-active').count() === 1, 'celular: Más queda marcado cuando la sección está adentro');
+  ok(await pm.locator('.tab[data-nav="plata"].is-active').count() === 1, 'celular: Plata queda marcado cuando la sección está adentro');
   await shot(pm, '52-g-cuentas-m', true);
   await pm.locator('.subnav-b', { hasText: 'Facturas' }).click();
   await pm.waitForSelector('.fac');
@@ -1436,7 +1442,7 @@ const irSec = async (pg, id) => {
   await pm.locator('.subnav-b', { hasText: /^Pagos$/ }).click();
   await pm.waitForSelector('.prod[data-pago]');
   await shot(pm, '57-g-pagos-lista-m', true);
-  await irMas(pm, 'catalogo');
+  await irMas(pm, 'pedidos');
   await pm.locator('.subnav-b', { hasText: 'Proveedores' }).click();
   await pm.waitForSelector('.prod-cat[data-prov]');
   await pm.waitForSelector('.toast', { state: 'detached', timeout: 8000 }).catch(() => {});

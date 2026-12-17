@@ -8,7 +8,7 @@
 //    cierre), Shopping "—" por retiros (2 sin destino). Sin ventas: "Falta dato", nunca verde.
 // 3) Local → productos que explican el número → ficha: debió usarse, se usó, diferencia en $ y barras de 6 semanas
 //    (semanas sin cierres = hueco).
-// 4) Todo lo de Más carga; las rutas viejas siguen (#/hoy → Inicio, #/comprar, #/hay, #/tablero, #/compras).
+// 4) Todas las rutas de gerencia cargan; las viejas siguen (#/inicio, #/comprar, #/hay, #/tablero, #/compras; #/mas → Locales).
 // Uso: node scripts/e2e-decidir.js [carpeta-de-capturas]
 const fs = require('node:fs');
 const path = require('node:path');
@@ -72,15 +72,16 @@ function datos() {
   for (const ancho of [390, 1300]) {
     const n = ancho === 390 ? 'celular' : 'pc';
     const db = datos();
-    const { c, p } = await abrir(ancho, db, '#/hoy');
-    // ===== 1) Problemas (#/decidir, desde la tarjeta roja del Inicio) =====
+    const { c, p } = await abrir(ancho, db, '#/inicio');
+    // ===== 1) Problemas (#/decidir, desde la tarjeta roja del Inicio; los dos siguen dentro de Hoy) =====
     await p.waitForSelector('.tm[data-mod="problemas"]');
-    ok(await p.evaluate(() => location.hash) === '#/inicio', `${n}: #/hoy de gerencia aterriza en el Inicio`);
+    ok(await p.evaluate(() => location.hash) === '#/inicio', `${n}: #/inicio sigue abriendo el Inicio`);
     await p.locator('.tm[data-mod="problemas"]').click();
     await p.waitForSelector('.dec');
     ok(await p.evaluate(() => location.hash) === '#/decidir', `${n}: la tarjeta Problemas abre #/decidir`);
-    const tabs = ancho === 390 ? await p.locator('.tabbar .tab span').allInnerTexts() : await p.locator('.side-nav .side-link:not(.side-out) span').allInnerTexts();
-    ok(tabs.join(' · ') === 'Inicio · Stock · Compras · Costos · Más', `${n}: barra "Inicio · Stock · Compras · Costos · Más" · ${tabs.join(' · ')}`);
+    const tabs = ancho === 390 ? await p.locator('.tabbar .tab span').allInnerTexts() : await p.locator('.side-nav .side-link:not(.side-out) > span').allInnerTexts();
+    ok(tabs.join(' · ') === 'Hoy · Compras · Stock · Plata · Locales', `${n}: barra "Hoy · Compras · Stock · Plata · Locales" · ${tabs.join(' · ')}`);
+    ok(await p.locator('.tab.is-active, .side-link.is-active').first().getAttribute('data-nav') === 'hoy', `${n}: Problemas queda dentro de Hoy`);
     ok(await p.evaluate(() => document.documentElement.dataset.rol) === 'gerencia', `${n}: tema de gerencia (data-rol)`);
     const nDec = await p.locator('.dec').count();
     ok(await txt(p, '.vista-head .titulo') === 'Problemas' && (await txt(p, '.vista-head .sub')).startsWith(`${nDec} cosas para decidir`), `${n}: título "Problemas" y "${nDec} cosas para decidir"`);
@@ -102,7 +103,7 @@ function datos() {
     await p.waitForSelector('.ap-local');
     ok(await p.evaluate(() => location.hash) === '#/pedidos' && await p.locator(`.ap-local.is-ver[data-local="${L.tre}"]:not(.is-plegado)`).count() === 1, `${n}: Aprobar abre el paso 1 con el ticket de Trento Café`);
     ok(db.patches.length === patches && db.ordenes.filter(o => o.estado === 'aprobada').length === 0, `${n}: no aprueba con un toque`);
-    ok(await p.locator('.tab.is-active, .side-link.is-active').first().getAttribute('data-nav') === 'pedidos', `${n}: queda marcada la pestaña Pedidos`);
+    ok(await p.locator('.tab.is-active, .side-link.is-active').first().getAttribute('data-nav') === 'pedidos', `${n}: queda marcada la pestaña Compras`);
 
     // ===== 2) Locales (semáforo) =====
     await p.evaluate(() => { location.hash = '#/semaforo'; });
@@ -130,14 +131,16 @@ function datos() {
     await p.keyboard.press('Escape');
 
     // ===== 4) Más y rutas viejas =====
-    for (const r of ['inicio', 'costos', 'decidir', 'semaforo', 'tablero', 'hay', 'comprar', 'stock', 'resumen', 'recetas', 'pagos', 'catalogo', 'ajustes', 'mensajes', 'compras', 'pedidos', 'perdida', 'control', 'mas']) {
+    for (const r of ['hoy', 'inicio', 'costos', 'decidir', 'semaforo', 'tablero', 'hay', 'comprar', 'stock', 'resumen', 'recetas', 'pagos', 'catalogo', 'ajustes', 'mensajes', 'compras', 'pedidos', 'perdida', 'control', 'plata', 'red']) {
       await p.evaluate((x) => { location.hash = '#/' + x; }, r);
       await p.waitForTimeout(500);
       const v = await p.locator('#view').innerText().catch(() => '');
       ok(await p.evaluate((x) => location.hash === '#/' + x, r) && !/No se pudo cargar/.test(v), `${n}: #/${r} carga`);
     }
+    await p.evaluate(() => { location.hash = '#/mas'; });
+    await p.waitForFunction(() => location.hash === '#/red' && document.querySelector('.mas-salir'));
     const mas = await p.locator('#view .lg-fila .lg-n').allInnerTexts();
-    ok(['Problemas', 'Locales', 'Tablero', 'Comprar por cierres', 'Stock y control', 'Números', 'Recetas', 'Pagos', 'Catálogo', 'Ajustes', 'Mensajes'].every(x => mas.includes(x)) && !mas.includes('Compras'), `${n}: Más con todo · ${mas.join(' / ')}`);
+    ok(['Semáforo', 'Mensajes', 'Datos de los locales', 'Ajustes'].every(x => mas.includes(x)), `${n}: #/mas lleva a Locales con su índice · ${mas.join(' / ')}`);
     await c.close();
   }
   await browser.close(); srv.close();

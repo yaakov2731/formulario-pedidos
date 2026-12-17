@@ -5,7 +5,7 @@
 import { mount, h, norm, porTexto, debounce, fmtMoney, parseNum, tokens, coincide } from './util.js';
 import { guardarProveedor, crearProveedor, guardarProducto, mensajeError } from './api.js';
 import { G, cargarG, nombreLocal } from './datos.js';
-import { esqueleto, vacio, toast, hoja, campo, subnav, SUBNAV_CATALOGO, banner, icon } from './ui.js';
+import { esqueleto, vacio, toast, hoja, campo, navCompras, banner, icon } from './ui.js';
 import { soloDigitos, whatsappAR, emailValido, whatsappPagos, emailPagos } from './pagos-util.js';
 
 const EXTRA = ['razon_social', 'contacto', 'telefono', 'email', 'whatsapp_pagos', 'email_pagos', 'banco'];
@@ -17,7 +17,7 @@ const cuitConGuiones = (d) => `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}
 
 export async function render(root, ctx) {
   const cab = h('header', { class: 'vista-head' }, h('h1', { class: 'titulo', text: 'Proveedores' }), h('p', { class: 'sub', text: 'Contacto, entregas y pagos' }));
-  mount(root, cab, subnav(SUBNAV_CATALOGO, 'proveedores'), esqueleto(4));
+  mount(root, cab, navCompras('proveedores'), esqueleto(4));
   let q = '';
   const lista = h('div', { class: 'lista' });
   const productosDe = (id) => [...G.prods.values()].filter((x) => x.proveedor_id === id && x.activo !== false);
@@ -177,10 +177,10 @@ export async function render(root, ctx) {
   }
 
   try { await cargarG(['provs', 'prods', 'locales'], () => { if (ctx.alive() && lista.isConnected) pintar(); }); }
-  catch (e) { return mount(root, cab, subnav(SUBNAV_CATALOGO, 'proveedores'), banner(mensajeError(e), 'error')); }
+  catch (e) { return mount(root, cab, navCompras('proveedores'), banner(mensajeError(e), 'error')); }
   if (!ctx.alive()) return;
   const buscar = h('input', { class: 'input input-search', type: 'search', placeholder: 'Buscar proveedor', 'aria-label': 'Buscar proveedor', autocomplete: 'off', on: { input: debounce((e) => { q = e.target.value; pintar(); }, 120) } });
   const btnNuevo = h('button', { class: 'btn btn-primary', type: 'button', 'data-accion': 'nuevo-proveedor', on: { click: () => editar(null) } }, icon('mas', 18), h('span', { text: 'Nuevo proveedor' }));
-  mount(root, cab, subnav(SUBNAV_CATALOGO, 'proveedores'), h('div', { class: 'toolbar toolbar-row' }, buscar, btnNuevo), lista);
+  mount(root, cab, navCompras('proveedores'), h('div', { class: 'toolbar toolbar-row' }, buscar, btnNuevo), lista);
   pintar();
 }

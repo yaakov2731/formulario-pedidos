@@ -1,6 +1,14 @@
 # Estado de continuidad · Pedidos Semanales
 
-Actualizado: 16 de diciembre de 2026 (temas por rol A/B). Coordinador: Claude Code. Rama: `claude/project-thread-8okmmf`.
+Actualizado: 16 de diciembre de 2026 (centro de control de gerencia). Coordinador: Claude Code. Rama: `claude/project-thread-oz37im`.
+
+## Centro de control de gerencia (16/12/2026, rama `claude/project-thread-oz37im`, sin commit)
+- Solo gerencia; encargado y contadora sin cambios. Sin SQL ni cambios en api.js.
+- Barra de gerencia: Hoy (`#/hoy`, nuevo `g-centro.js`; incluye inicio, tablero, decidir) · Compras · Stock · Plata (`#/plata`) · Locales (`#/red`, con Cerrar sesión y punto de mensajes). Sin Más: `#/mas` → `#/red`. "‹ Hoy" vuelve a `#/hoy`. Gasto pasa de Compras a Plata; Proveedores queda en Compras; Catálogo = Productos/Categorías; Stock tiene fila de accesos (Por local, Control, Lugares, Catálogo, Recetas).
+- `g-centro.js`: título "Hoy necesitás decidir N cosas"/"Todo al día", franja de cierre, tabla "Cómo vienen los locales" (Abrió, Pidió, Llegó, Cerró ayer, Pérdida semana) y "Para decidir" (pedidos, entregas sin marcar, facturas, diferencias, cierres, subas) con detalle al costado ≥900 px y acordeón en celular; aprobar, marcar pagada (`dialogoPagada` exportado de g-facturas) y "llegó tal cual" en el lugar. CSS en bloque "B · Gerencia: centro de control" (clases `cc-*`, detalle `cc-panel` para no chocar con `.cc-det` de cuentas). Franja #A35E00 (contraste), barra lateral oscura.
+- Pruebas: verify-stock, verify-v2, e2e-centro (nuevo), hoy, inicio, decidir, mensajes, pedidos-pasos, gasto, comprar, razon, stock, perdida, llego, recibir, control OK. e2e-tal-cual: 1 FAIL "Aguas aparece como producto con stock", igual en main.
+- Capturas: `/mnt/project-files/centro-gerencia/antes/` y `/despues/`.
+- Próximo paso: revisar capturas con el dueño, commit/PR y probar en el teléfono.
 
 ## Temas por rol: A "Etiqueta de depósito" (encargado) y B "Pase de cocina" (gerencia) (16/12/2026, rama `claude/project-thread-8okmmf`, PR #103)
 - Elección del dueño sobre maquetas. Entrar y administración siguen con el tema base. Sin SQL ni cambios en api.js.

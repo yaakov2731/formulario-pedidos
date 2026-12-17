@@ -135,13 +135,15 @@ const plata = (n) => '$ ' + Math.round(n).toLocaleString('es-AR');
   const { p: m } = await nuevo({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await m.goto(BASE + '#/pagos');
   await m.waitForSelector('.subnav-b');
-  ok((await m.locator('.subnav-b').allInnerTexts()).join('|') === 'Cuentas|Facturas|Pagos|Cargar', 'en gerencia Pagos ya no repite Gasto');
+  // Centro de control (dic 2026): Gasto volvió a Pagos, dentro de la pestaña Plata (igual que para la contadora).
+  ok((await m.locator('.subnav-b').allInnerTexts()).join('|') === 'Gasto|Cuentas|Facturas|Pagos|Cargar', 'en gerencia Pagos tiene Gasto (pestaña Plata)');
   await m.goto(BASE + '#/compras');
   await m.waitForSelector('.subnav-b');
-  ok((await m.locator('.subnav-b').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim().replace(/ \d+$/, '')).join('|') === '1 Aprobar|2 Enviar|3 Llega|Gasto', 'Gasto está en Compras');
-  await m.locator('.subnav-b', { hasText: 'Gasto' }).click();
+  ok((await m.locator('.subnav-b').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim().replace(/ \d+$/, '')).join('|') === '1 Aprobar|2 Enviar|3 Llega|Proveedores', 'Compras ya no tiene Gasto');
+  await m.goto(BASE + '#/plata');
+  await m.locator('.mas-link', { hasText: 'Gasto' }).click();
   await m.waitForSelector('.vg-hero');
-  ok(await m.locator('.tab.is-active', { hasText: 'Compras' }).count() === 1, 'la pestaña Compras queda marcada');
+  ok(await m.locator('.tab.is-active', { hasText: 'Plata' }).count() === 1 && await m.locator('.subnav-b.is-on', { hasText: 'Gasto' }).count() === 1, 'la pestaña Plata queda marcada');
   ok(await m.locator('.vg-hero-v').innerText() === plata(total), `gastado este mes = ${plata(total)} · ${await m.locator('.vg-hero-v').innerText()}`);
   ok(/mismos días del mes pasado/.test(await m.locator('.vg-var').innerText()), 'compara con los mismos días del mes pasado · ' + await m.locator('.vg-var').innerText());
   ok((await m.locator('.gc-mix').innerText()).includes(plata(x)) && (await m.locator('.gc-mix').innerText()).includes(plata(total - x)), 'con factura y recibo X por separado');
@@ -180,7 +182,7 @@ const plata = (n) => '$ ' + Math.round(n).toLocaleString('es-AR');
   const { p: pc } = await nuevo({ viewport: { width: 1366, height: 900 } });
   await pc.goto(BASE + '#/gasto');
   await pc.waitForSelector('.vg-hero');
-  ok(await pc.locator('.side-link.is-active', { hasText: 'Compras' }).count() === 1, 'PC: Compras marcado en la barra lateral');
+  ok(await pc.locator('.side-link.is-active', { hasText: 'Plata' }).count() === 1, 'PC: Plata marcado en la barra lateral');
   await shot(pc, '06-gasto-pc', true);
 
   ok(!errores.length, 'sin errores en consola ' + errores.join(' | '));

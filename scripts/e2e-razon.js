@@ -117,13 +117,13 @@ const shot = (p, n, full = false) => p.screenshot({ path: path.join(OUT, n + '.p
     fs.writeFileSync(path.join(OUT, n + '.png'), Buffer.from(b64, 'base64'));
   };
 
-  // ===== Gerencia · PC: Catálogo → Locales =====
+  // ===== Gerencia · PC: Locales → Datos de los locales =====
   const { c: cG, p: g } = await nuevo({ viewport: { width: 1366, height: 900 } });
   await g.goto(BASE + '#/locales');
   await g.waitForSelector('#view [data-local]');
   const txt = await g.locator('#view .lista').innerText();
   ok(/Factura a SPMAR S\.A\./.test(txt) && (txt.match(/Factura a SUMA ACTIVA S\.A\./g) || []).length === 2, 'Locales: Shopping factura a SPMAR y los de gastronomía a SUMA ACTIVA');
-  ok(await g.locator('.subnav-b.is-on').innerText() === 'Locales', 'Locales está dentro de Catálogo');
+  ok(await g.locator('.side-link[aria-current="page"]').getAttribute('data-nav') === 'red', 'Locales (datos) está dentro de la pestaña Locales');
   await shot(g, '01-locales-pc');
   await g.locator('[data-local="UMO"]').click();
   await g.waitForSelector('#lc-cuit');

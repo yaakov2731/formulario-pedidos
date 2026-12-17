@@ -44,35 +44,8 @@ export async function render(root, ctx) {
     }));
   }
 
-  // Marcar pagada: registra un pago por lo que debe la factura, imputado a ella. El comprobante es opcional.
-  function marcarPagada(f) {
-    const debe = redondear(f.pendiente);
-    const c = {
-      fecha: h('input', { class: 'input', id: 'mp-fecha', type: 'date', value: hoyISO() }),
-      op: h('input', { class: 'input num', id: 'mp-op', autocomplete: 'off', placeholder: 'Opcional' }),
-      archivo: h('input', { class: 'input', id: 'mp-archivo', type: 'file', accept: 'application/pdf,image/*' })
-    };
-    const err = h('div', { class: 'form-err', 'aria-live': 'polite' });
-    const si = h('button', { class: 'btn btn-primary btn-block', type: 'button', text: `Marcar pagada (${fmtMoney(debe)})` });
-    const { cerrar } = hoja('Marcar pagada', h('div', { class: 'form' },
-      h('p', { text: `Factura N° ${f.numero} de ${nombreProv(f.proveedor_id)}: debe ${fmtMoney(debe)}.` }),
-      campo('Fecha del pago', c.fecha), campo('N° de operación', c.op), campo('Comprobante PDF o foto (opcional)', c.archivo), err,
-      h('div', { class: 'acciones' }, si, h('button', { class: 'btn btn-ghost btn-block', type: 'button', text: 'Cancelar', on: { click: () => cerrar() } }))));
-    si.addEventListener('click', async () => {
-      err.replaceChildren();
-      if (!c.fecha.value) return (err.textContent = 'Poné la fecha del pago.');
-      si.disabled = true; si.textContent = 'Guardando…';
-      try {
-        const op = c.op.value.trim();
-        const arch = c.archivo.files && c.archivo.files[0];
-        const ruta = arch ? await subirComprobante(rutaPago(f.proveedor_id, op || `factura-${f.numero}-${Date.now()}`, arch), arch) : null;
-        await registrarPago({ proveedor_id: f.proveedor_id, monto: debe, fecha: c.fecha.value, numero_operacion: op || null, concepto: 'Factura',
-          descripcion: `Pago de la factura ${f.numero}`, comprobante_path: ruta }, [{ factura_id: f.id, monto: debe }]);
-        cerrar(); toast(`Factura ${f.numero} pagada`, 'ok');
-        facturas = await listar(); pintarLista();
-      } catch (e) { err.textContent = mensajeError(e); si.disabled = false; si.textContent = `Marcar pagada (${fmtMoney(debe)})`; }
-    });
-  }
+  // Marcar pagada (dialogoPagada, abajo): al terminar se vuelve a leer la lista.
+  const marcarPagada = (f) => dialogoPagada(f, nombreProv(f.proveedor_id), async () => { facturas = await listar(); pintarLista(); });
 
   // Borrar una factura (solo gerencia). Los pagos no se tocan: lo imputado vuelve a quedar a favor del proveedor.
   function pedirBorrar(f) {
@@ -164,4 +137,35 @@ export async function render(root, ctx) {
     let abrir = false; try { abrir = sessionStorage.getItem('stock:fac-nueva') === '1'; sessionStorage.removeItem('stock:fac-nueva'); } catch (_e) { /* nada */ }
     if (abrir && ctx.alive()) nueva();
   } catch (e) { error = mensajeError(e); mount(root, cab, subnav(navPagos(ctx), 'facturas'), banner(error, 'error')); }
+}
+
+// Marcar pagada: registra un pago por lo que debe la factura, imputado a ella (rpc registrar_pago). El comprobante es
+// opcional. La usan Facturas y el Hoy de gerencia (g-centro.js). alListo() corre después de guardar bien.
+export function dialogoPagada(f, nombreProv, alListo) {
+  const debe = redondear(f.pendiente);
+  const c = {
+    fecha: h('input', { class: 'input', id: 'mp-fecha', type: 'date', value: hoyISO() }),
+    op: h('input', { class: 'input num', id: 'mp-op', autocomplete: 'off', placeholder: 'Opcional' }),
+    archivo: h('input', { class: 'input', id: 'mp-archivo', type: 'file', accept: 'application/pdf,image/*' })
+  };
+  const err = h('div', { class: 'form-err', 'aria-live': 'polite' });
+  const si = h('button', { class: 'btn btn-primary btn-block', type: 'button', 'data-accion': 'confirmar-pagada', text: `Marcar pagada (${fmtMoney(debe)})` });
+  const { cerrar } = hoja('Marcar pagada', h('div', { class: 'form' },
+    h('p', { text: `Factura N° ${f.numero} de ${nombreProv}: debe ${fmtMoney(debe)}.` }),
+    campo('Fecha del pago', c.fecha), campo('N° de operación', c.op), campo('Comprobante PDF o foto (opcional)', c.archivo), err,
+    h('div', { class: 'acciones' }, si, h('button', { class: 'btn btn-ghost btn-block', type: 'button', text: 'Cancelar', on: { click: () => cerrar() } }))));
+  si.addEventListener('click', async () => {
+    err.replaceChildren();
+    if (!c.fecha.value) return (err.textContent = 'Poné la fecha del pago.');
+    si.disabled = true; si.textContent = 'Guardando…';
+    try {
+      const op = c.op.value.trim();
+      const arch = c.archivo.files && c.archivo.files[0];
+      const ruta = arch ? await subirComprobante(rutaPago(f.proveedor_id, op || `factura-${f.numero}-${Date.now()}`, arch), arch) : null;
+      await registrarPago({ proveedor_id: f.proveedor_id, monto: debe, fecha: c.fecha.value, numero_operacion: op || null, concepto: 'Factura',
+        descripcion: `Pago de la factura ${f.numero}`, comprobante_path: ruta }, [{ factura_id: f.id, monto: debe }]);
+      cerrar(); toast(`Factura ${f.numero} pagada`, 'ok');
+      if (alListo) await alListo();
+    } catch (e) { err.textContent = mensajeError(e); si.disabled = false; si.textContent = `Marcar pagada (${fmtMoney(debe)})`; }
+  });
 }

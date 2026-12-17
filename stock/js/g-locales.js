@@ -6,7 +6,7 @@
 import { mount, h, porTexto } from './util.js';
 import { guardarLocal, crearLocal, vincularEncargado, localesLogin, mensajeError } from './api.js';
 import { G, cargarG } from './datos.js';
-import { esqueleto, vacio, toast, hoja, campo, subnav, SUBNAV_CATALOGO, banner, icon } from './ui.js';
+import { esqueleto, vacio, toast, hoja, campo, banner, icon } from './ui.js';
 import { soloDigitos } from './pagos-util.js';
 
 const cuitConGuiones = (d) => `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}`;
@@ -15,7 +15,7 @@ const emailEncargado = (codigo) => `local-${String(codigo || '').toLowerCase()}@
 
 export async function render(root, ctx) {
   const cab = h('header', { class: 'vista-head' }, h('h1', { class: 'titulo', text: 'Locales' }), h('p', { class: 'sub', text: 'Locales y a nombre de quién compran' }));
-  mount(root, cab, subnav(SUBNAV_CATALOGO, 'locales'), esqueleto(3));
+  mount(root, cab, esqueleto(3));
   const lista = h('div', { class: 'lista' });
   const hayColumna = () => G.locales.some((l) => 'razon_social' in l);
   let conUsuario = new Set();   // códigos de locales con usuario de encargado (los que salen en Entrar)
@@ -137,8 +137,8 @@ export async function render(root, ctx) {
       cargarG(['locales'], () => { if (ctx.alive() && lista.isConnected) pintar(); }),
       localesLogin().then(r => { conUsuario = new Set((r || []).map(x => x.codigo)); }).catch(() => {})
     ]);
-  } catch (e) { return mount(root, cab, subnav(SUBNAV_CATALOGO, 'locales'), banner(mensajeError(e), 'error')); }
+  } catch (e) { return mount(root, cab, banner(mensajeError(e), 'error')); }
   if (!ctx.alive()) return;
-  mount(root, cab, subnav(SUBNAV_CATALOGO, 'locales'), lista);
+  mount(root, cab, lista);
   pintar();
 }
