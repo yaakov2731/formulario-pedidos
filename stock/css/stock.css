@@ -2804,3 +2804,25 @@ body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; 
 :root[data-rol] .btn-primary, :root[data-rol] .pill, :root[data-rol] .btn-fijo, :root[data-rol] .hoy-principal .bg, :root[data-rol] .hoy-ahora-b {
   background: var(--boton); color: var(--boton-ink); }
 :root .btn-primary:disabled, :root .btn-fijo:disabled, :root[data-rol] .btn-primary:disabled, :root[data-rol] .btn-fijo:disabled { background: var(--fill-2); color: var(--text-2); }
+
+/* Efecto 3D · A Relieve de tecla (pedido del dueño 17/12): los botones tienen un canto abajo y se hunden al tocarlos; las tarjetas apoyan sobre un borde firme. Solo sombra y desplazamiento: nada de desenfoques, rápido en cualquier celular. */
+:root { --canto-boton: #8F2414; --canto-claro: rgba(23, 24, 27, 0.16); --canto-tarjeta: rgba(23, 24, 27, 0.12); --canto-ahora: rgba(23, 24, 27, 0.28); --shadow-1: 0 3px 0 var(--canto-tarjeta); }
+:root[data-rol="encargado"] { --canto-claro: #C3C5BF; --canto-tarjeta: #CFD1CC; --canto-ahora: #B8961A; --shadow-1: 0 3px 0 var(--canto-tarjeta); }
+:root[data-rol="gerencia"] { --canto-claro: #CFCBC1; --canto-tarjeta: #D2CEC4; --canto-ahora: #182C66; --shadow-1: 0 3px 0 var(--canto-tarjeta); }
+:root .btn-primary, :root .pill, :root .btn-fijo, :root .hoy-principal .bg, :root .hoy-ahora-b,
+:root[data-rol] .btn-primary, :root[data-rol] .pill, :root[data-rol] .btn-fijo, :root[data-rol] .hoy-principal .bg, :root[data-rol] .hoy-ahora-b {
+  box-shadow: 0 4px 0 var(--canto-boton); transition: translate 0.07s ease, box-shadow 0.07s ease; }
+:root .btn-primary:active:not(:disabled), :root .pill:active, :root .btn-fijo:active:not(:disabled), :root .hoy-principal .bg:active, :root .hoy-ahora:active .hoy-ahora-b,
+:root[data-rol] .btn-primary:active:not(:disabled), :root[data-rol] .pill:active, :root[data-rol] .btn-fijo:active:not(:disabled), :root[data-rol] .hoy-principal .bg:active, :root[data-rol] .hoy-ahora:active .hoy-ahora-b {
+  translate: 0 3px; box-shadow: 0 1px 0 var(--canto-boton); }
+:root .btn-primary:disabled, :root .btn-fijo:disabled, :root[data-rol] .btn-primary:disabled, :root[data-rol] .btn-fijo:disabled { box-shadow: none; translate: none; }
+.btn:not(.btn-primary):not(:disabled), .step-btn { box-shadow: 0 3px 0 var(--canto-claro); transition: translate 0.07s ease, box-shadow 0.07s ease; }
+.btn:active:not(:disabled), .step-btn:active { transform: none; }
+.btn:not(.btn-primary):active:not(:disabled), .step-btn:active { translate: 0 2px; box-shadow: 0 1px 0 var(--canto-claro); }
+:root .hoy-ahora:not(.is-calma), :root[data-rol] .hoy-ahora:not(.is-calma) { box-shadow: 0 6px 0 var(--canto-ahora); }
+.hoy-ahora:active { transform: none; }
+.hoy-acc-i { transition: translate 0.07s ease, box-shadow 0.07s ease; }
+.hoy-acc-i:active { translate: 0 2px; box-shadow: 0 1px 0 var(--canto-tarjeta); }
+@media (prefers-reduced-motion: reduce) {
+  :root .btn-primary, :root .pill, :root .btn-fijo, :root .hoy-ahora-b, .btn, .step-btn, .hoy-acc-i { transition: none; }
+}
