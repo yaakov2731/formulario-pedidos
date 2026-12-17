@@ -2797,3 +2797,10 @@ body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; 
   .cc-dt .cc-dt-precio { display: none; }
 }
 .cc-qi { scroll-margin-top: 72px; }
+
+/* Botones: el rojo tomate de la pantalla de entrada en todos los botones principales, en todos los roles (pedido del dueño 16/12) */
+:root { --boton: #D3361F; --boton-ink: #FFFFFF; }
+:root .btn-primary, :root .pill, :root .btn-fijo, :root .hoy-principal .bg, :root .hoy-ahora-b,
+:root[data-rol] .btn-primary, :root[data-rol] .pill, :root[data-rol] .btn-fijo, :root[data-rol] .hoy-principal .bg, :root[data-rol] .hoy-ahora-b {
+  background: var(--boton); color: var(--boton-ink); }
+:root .btn-primary:disabled, :root .btn-fijo:disabled, :root[data-rol] .btn-primary:disabled, :root[data-rol] .btn-fijo:disabled { background: var(--fill-2); color: var(--text-2); }
