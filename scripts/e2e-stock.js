@@ -143,7 +143,7 @@ async function montarApi(ctx) {
     if (u.pathname === '/auth/v1/logout') return route.fulfill({ status: 204, headers: cors });
     if (u.pathname === '/functions/v1/leer-factura') {
       const b = JSON.parse(req.postData() || '{}'); db.lecturasIA.push({ modo: b.modo, tipos: (b.archivos || []).map(x => x.tipo), rol });
-      const txt = JSON.stringify(db.comprobanteIA);
+      const txt = JSON.stringify(!b.modo && db.facturaIA ? db.facturaIA : db.comprobanteIA);
       return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/x-ndjson' }, body: JSON.stringify({ t: txt }) + '\n' + JSON.stringify({ fin: true }) + '\n' });
     }
     if (u.pathname.startsWith('/storage/v1/')) {
@@ -1134,6 +1134,22 @@ const irSec = async (pg, id) => {
   // se deshace en el mock para que el resto de la prueba (Cargar pago, Pagos) siga con los mismos datos
   db.pagosRegistrados.pop(); db.pagos = db.pagos.filter(x => x.numero_operacion !== 'OPMANUAL01'); db.facturas.find(x => x.id === 'fa-3').imputado = 0;
   await g.locator('.chip[data-filtro="pendientes"]').click();
+
+  // Nueva factura leída con IA: al elegir el PDF se completan proveedor (por CUIT), tipo, número, fechas y total
+  db.facturaIA = { es_factura: true, proveedor: 'Distribuidora Florida SA', cuit: '30000000027', tipo: 'FACTURA A', numero: '0007-00004567', fecha: '2026-12-15', vencimiento: '2026-12-30',
+    subtotal: 100000, total: 121000.5, renglones: [], observaciones: null };
+  await g.getByRole('button', { name: 'Nueva factura' }).click();
+  await g.waitForSelector('dialog[open]');
+  await g.locator('#fa-archivo').setInputFiles(PDF_DEMO);
+  await g.waitForSelector('dialog[open] .banner-ok >> text=Factura leída', { timeout: 15000 });
+  const vf = async (id) => g.locator(id).inputValue();
+  ok(await vf('#fa-prov') === PV.florida && await vf('#fa-tipo') === 'Factura A' && await vf('#fa-numero') === '0007-00004567' && await vf('#fa-fecha') === '2026-12-15'
+    && await vf('#fa-venc') === '2026-12-30' && await vf('#fa-total') === '121000,5', `nueva factura: la IA completa proveedor, tipo, número, fechas y total (${await vf('#fa-prov')}, ${await vf('#fa-tipo')}, ${await vf('#fa-total')})`);
+  ok(db.lecturasIA.some(x => !x.modo && x.tipos[0] === 'application/pdf'), 'nueva factura: se pidió la lectura en modo factura con el PDF');
+  await shot(g, '42f-g-factura-leida-ia-pc');
+  await g.keyboard.press('Escape');
+  await g.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+  db.facturaIA = null;
 
   // Cargar pago: subir el PDF, precarga, proveedor sugerido, imputación
   await g.locator('.subnav-b', { hasText: 'Cargar' }).click();
